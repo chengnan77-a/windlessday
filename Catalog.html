@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>L'Atelier de Lumière — 光影策展與數位暗房工坊</title>
+
+  <!-- Google Fonts: 襯線藝術字體與現代無襯線體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,600&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@300;500;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+            display: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'],
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            obsidian: '#0B0B0D',
+            charcoal: '#131317',
+            parchment: '#F7F5F0',
+            ivory: '#FDFBF7',
+            champagne: '#C8A97E',
+            bronze: '#9A7B4F',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 防止重新整理時主題閃爍 (與全站 8 支程式共用 atelier_theme 記憶) -->
+  <script>
+    if (localStorage.getItem('atelier_theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+
+  <style>
+    /* 細膩美術紙張噪點紋理 */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+    .dark .paper-grain {
+      opacity: 0.045;
+    }
+
+    /* 游標追隨柔光光暈 */
+    #ambientGlow {
+      position: fixed;
+      width: 720px;
+      height: 720px;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(200, 169, 126, 0.12) 0%, rgba(200, 169, 126, 0) 70%);
+      z-index: 0;
+      transition: opacity 0.5s ease;
+    }
+    html:not(.dark) #ambientGlow {
+      background: radial-gradient(circle, rgba(154, 123, 79, 0.09) 0%, rgba(154, 123, 79, 0) 70%);
+    }
+
+    /* 展館卡片懸浮光澤與微幅上浮 */
+    .pavilion-card {
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.35s ease,
+                  box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.35s ease;
+    }
+    .pavilion-card:hover {
+      transform: translateY(-4px);
+    }
+
+    /* 進場漸顯動畫 */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      opacity: 0;
+      animation: fadeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(154, 123, 79, 0.35); border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: rgba(200, 169, 126, 0.25); }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(200, 169, 126, 0.5); }
+  </style>
+</head>
+<body class="bg-parchment dark:bg-obsidian text-stone-800 dark:text-stone-200 font-sans min-h-screen flex flex-col selection:bg-champagne/30 selection:text-champagne transition-colors duration-500 overflow-x-hidden relative">
+
+  <!-- 紙張微粒肌理與游標光暈 -->
+  <div class="paper-grain"></div>
+  <div id="ambientGlow" class="hidden md:block"></div>
+
+  <!-- 頂部策展導航列 (Header) -->
+  <header class="relative z-20 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-7 pb-4 flex items-center justify-between border-b border-stone-300/60 dark:border-stone-800/80 animate-fade-up" style="animation-delay: 0.05s;">
+    <div class="flex items-center space-x-3">
+      <div class="w-8 h-8 rounded-full border border-bronze/60 dark:border-champagne/60 bg-ivory/80 dark:bg-charcoal/80 flex items-center justify-center text-bronze dark:text-champagne shadow-sm">
+        <i class="fa-solid fa-aperture text-xs"></i>
+      </div>
+      <div class="flex items-baseline space-x-2.5">
+        <span class="font-display text-base sm:text-lg tracking-[0.22em] uppercase text-stone-900 dark:text-stone-100">L'ATELIER DE LUMIÈRE</span>
+        <span class="text-stone-300 dark:text-stone-700 hidden sm:inline">/</span>
+        <span class="font-display italic text-sm text-bronze dark:text-champagne hidden sm:inline">Curated Suite</span>
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-3 sm:space-x-4">
+      <span class="hidden lg:inline-flex items-center space-x-2 text-[11px] tracking-widest text-stone-500 dark:text-stone-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-bronze dark:bg-champagne"></span>
+        <span>8 Pavilions • 100% Local Client-Side</span>
+      </span>
+
+      <!-- 主題切換按鈕 (與全站共用 atelier_theme) -->
+      <button id="themeToggleBtn" type="button" title="切換曜石暗夜 / 宣紙晨光" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-ivory/85 dark:bg-charcoal/85 hover:border-bronze dark:hover:border-champagne text-xs tracking-wider text-stone-600 dark:text-stone-300 transition-all shadow-sm">
+        <i class="fa-solid fa-sun text-champagne hidden dark:inline text-xs"></i>
+        <i class="fa-solid fa-moon text-bronze inline dark:hidden text-xs"></i>
+        <span class="hidden dark:inline text-[11px]">宣紙晨光</span>
+        <span class="inline dark:hidden text-[11px]">曜石暗夜</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 策展前言主視覺區 (Hero Exhibition Banner) -->
+  <section class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-12 pb-10 border-b border-stone-300/50 dark:border-stone-800/70 animate-fade-up" style="animation-delay: 0.12s;">
+    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+      <div class="max-w-3xl space-y-4">
+        <div class="inline-flex items-center space-x-2.5 text-xs tracking-[0.22em] uppercase text-bronze dark:text-champagne">
+          <span>Digital Darkroom &amp; Exhibition Portal</span>
+          <span class="w-8 h-[1px] bg-bronze/60 dark:bg-champagne/60"></span>
+        </div>
+        <h1 class="font-serif text-3xl sm:text-5xl font-light tracking-[0.08em] text-stone-900 dark:text-stone-50 leading-tight">
+          光影策展與數位暗房工坊
+        </h1>
+        <p class="text-xs sm:text-sm font-light text-stone-600 dark:text-stone-400 leading-relaxed tracking-wide max-w-2xl">
+          集結八座專業影像處理與視覺策展展間——從雙引擎風景精修、AI 五官人像暗房、無損格式轉檔，到提示詞靈感庫、典藏相簿、尋境映畫與沉浸式光影展間。所有影像皆於本地端安全運算，守護每一幀作品的純粹質感。
+        </p>
+      </div>
+
+      <!-- 展館分類篩選膠囊列 -->
+      <div class="flex flex-wrap items-center gap-2 shrink-0" role="tablist" aria-label="展館分類篩選">
+        <button data-filter="all" class="filter-pill active px-3.5 py-1.5 rounded-full border border-bronze dark:border-champagne bg-bronze/15 dark:bg-champagne/15 text-bronze dark:text-champagne text-xs font-serif font-medium tracking-wider transition-all">
+          全部展間 (8)
+        </button>
+        <button data-filter="darkroom" class="filter-pill px-3.5 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-800 bg-ivory/75 dark:bg-charcoal/75 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-300 text-xs font-serif tracking-wider transition-all">
+          暗房精修 (3)
+        </button>
+        <button data-filter="utility" class="filter-pill px-3.5 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-800 bg-ivory/75 dark:bg-charcoal/75 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-300 text-xs font-serif tracking-wider transition-all">
+          轉檔與靈感 (2)
+        </button>
+        <button data-filter="gallery" class="filter-pill px-3.5 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-800 bg-ivory/75 dark:bg-charcoal/75 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-300 text-xs font-serif tracking-wider transition-all">
+          策展與映畫 (3)
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主展間導覽網格 (8 Pavilions Grid) -->
+  <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-6 sm:px-10 py-12 space-y-12">
+
+    <!-- 快捷檢索與狀態列 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-up" style="animation-delay: 0.16s;">
+      <div class="flex items-baseline space-x-3">
+        <span class="font-display italic text-xl text-bronze dark:text-champagne">Directory</span>
+        <h2 class="font-serif text-base sm:text-lg font-medium text-stone-900 dark:text-stone-100 tracking-wider">八大光影工作站導覽</h2>
+        <span id="visibleCountBadge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/40 dark:border-champagne/40 text-bronze dark:text-champagne">8 / 8 展間</span>
+      </div>
+
+      <div class="relative w-full sm:w-64">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-2.5 text-stone-400 text-xs"></i>
+        <input type="text" id="pavilionSearch" placeholder="搜尋工具名稱或功能..." class="w-full bg-ivory/85 dark:bg-charcoal/85 border border-stone-300/80 dark:border-stone-800 rounded-full pl-9 pr-4 py-1.5 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-bronze dark:focus:border-champagne placeholder-stone-400 dark:placeholder-stone-600 transition-colors">
+      </div>
+    </div>
+
+    <!-- 8 支程式導覽卡片陣列 -->
+    <div id="pavilionsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-up" style="animation-delay: 0.22s;">
+
+      <!-- 01. 風景編修.html -->
+      <a href="風景編修.html" data-category="darkroom" data-keywords="風景編修 paysagist hdr 去霧 逆光 地平線 漸層減光鏡 點光源 雙引擎 ai分割" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">I. Paysage</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">暗房精修</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-mountain-sun"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              雙引擎風景精修暗房
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              結合極速演算法與本地端 AI 景物分割。提供暗通道去霧、山谷晨霧、逆光 HDR、GND 漸層減光鏡、點光源模擬與地平線水平校正。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">風景編修.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>進入暗房</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 02. 人像編修.html -->
+      <a href="人像編修.html" data-category="darkroom" data-keywords="人像編修 portrait 美肌 磨皮 五官 瘦臉 大眼 去痘 散景 bokeh mediapipe" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">II. Portrait</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">AI 精修</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              AI 人像精修暗房
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              內建 478 點五官定位與人像背景分割。支援保留毛孔的質感磨皮、去痘修復筆刷、五官微雕液化、亮眼美齒與大光圈奶油散景。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">人像編修.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>進入暗房</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 03. 基礎編修.html -->
+      <a href="基礎編修.html" data-category="darkroom" data-keywords="基礎編修 darkroom 調色 裁切 旋轉 色溫 高光 陰影 對比度 幻燈片" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">III. Darkroom</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">光影調校</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-sliders"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              基礎影像編修暗房
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              純粹直覺的經典暗房工作流。涵蓋光調曲線、色溫色調、明暗階調細節、互動式自由裁切、解析度重設與即時原圖對比檢視。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">基礎編修.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>進入暗房</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 04. 轉檔縮放.html -->
+      <a href="轉檔縮放.html" data-category="utility" data-keywords="轉檔縮放 format avif webp heic heif jpg png bmp 批次 壓縮 zip" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">IV. Format</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">批次轉檔</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-arrows-left-right-to-line"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              圖片批次轉檔與縮放
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              支援解碼 HEIC、HEIF 與 AVIF，無損重塑畫幅比例並批量輸出 AVIF、WebP、JPG、PNG 或 BMP，多檔一鍵打包 ZIP 下載。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">轉檔縮放.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>開啟工坊</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 05. SD提示詞.html -->
+      <a href="SD提示詞.html" data-category="utility" data-keywords="sd提示詞 stable diffusion prompt 咒語 ai繪圖 權重 構圖 光影 詞庫" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">V. Prompt Atelier</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">靈感詞庫</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-feather-pointed"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              SD 影像提示詞構建室
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              專為 AI 攝影與藝術生成設計的提示詞策展工作台，系統化組合鏡頭焦段、光影氛圍、畫質權重與負向提示語法。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">SD提示詞.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>前往構建</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 06. 典藏相簿.html -->
+      <a href="典藏相簿.html" data-category="gallery" data-keywords="典藏相簿 archive album 攝影集 排版 相框 收藏 瀏覽" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">VI. Archive</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">作品典藏</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-book-open"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              典藏攝影集與相簿館
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              以手工裝幀攝影集為靈感的私人典藏室，提供優雅的版面編排、作品題記與多視角檢閱體驗，珍藏每一段光影記憶。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">典藏相簿.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>翻閱典藏</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 07. 覓境映畫.html -->
+      <a href="覓境映畫.html" data-category="gallery" data-keywords="覓境映畫 cinema story 動態 電影感 敘事 輪播 音效" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">VII. Cinéma</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">動態映畫</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-film"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              覓境映畫動態放映室
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              為靜態攝影注入電影銀幕般的運鏡與敘事節奏，透過流暢轉場與寬銀幕比例呈現富含詩意的視覺旅程。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">覓境映畫.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>進入放映</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+      <!-- 08. 光影展間.html -->
+      <a href="光影展間.html" data-category="gallery" data-keywords="光影展間 gallery exhibition 藝廊 展覽 空間 沉浸式 燈光" class="pavilion-card group relative rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 hover:border-bronze dark:hover:border-champagne p-6 flex flex-col justify-between shadow-sm hover:shadow-xl">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">VIII. Galerie</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/35 dark:border-champagne/35 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne">沉浸藝廊</span>
+          </div>
+          <div class="w-12 h-12 rounded-2xl border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne text-lg group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-landmark"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 group-hover:text-bronze dark:group-hover:text-champagne transition-colors">
+              沉浸式光影藝術展間
+            </h3>
+            <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+              模擬當代美術館白盒子與暗室投射空間，以柔和聚光燈與留白比例襯托作品張力，打造專屬線上個展體驗。
+            </p>
+          </div>
+        </div>
+        <div class="pt-5 mt-5 border-t border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between text-xs">
+          <span class="font-mono text-[11px] text-stone-400 dark:text-stone-500">光影展間.html</span>
+          <span class="inline-flex items-center space-x-1.5 text-bronze dark:text-champagne font-serif font-medium tracking-wider">
+            <span>步入展間</span>
+            <i class="fa-solid fa-arrow-right text-[10px] transition-transform group-hover:translate-x-1"></i>
+          </span>
+        </div>
+      </a>
+
+    </div>
+
+    <!-- 搜尋無結果提示 -->
+    <div id="emptySearchState" class="hidden rounded-2xl bg-ivory/75 dark:bg-charcoal/65 border border-stone-300/70 dark:border-stone-800/80 p-14 text-center space-y-3">
+      <div class="w-12 h-12 mx-auto rounded-full border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne">
+        <i class="fa-solid fa-compass"></i>
+      </div>
+      <p class="font-serif text-base text-stone-800 dark:text-stone-200">未找到符合條件的光影展間</p>
+      <p class="text-xs font-light text-stone-500 dark:text-stone-400">請嘗試更換關鍵字，或點選上方「全部展間」檢視完整目錄。</p>
+    </div>
+
+    <!-- 策展工坊核心特色說明帶 -->
+    <section class="rounded-2xl bg-ivory/80 dark:bg-charcoal/75 backdrop-blur-md border border-stone-300/70 dark:border-stone-800/85 p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-up" style="animation-delay: 0.28s;">
+      <div class="flex items-start space-x-4">
+        <div class="w-10 h-10 rounded-full border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne shrink-0">
+          <i class="fa-solid fa-shield-halved text-sm"></i>
+        </div>
+        <div class="space-y-1">
+          <h4 class="font-serif text-sm font-medium text-stone-900 dark:text-stone-100 tracking-wider">100% 本地端隱私運算</h4>
+          <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+            所有像素調校、AI 模型推論與編碼轉檔皆於您的瀏覽器端完成，高解析原始底片絕不上傳至外部伺服器。
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-start space-x-4">
+        <div class="w-10 h-10 rounded-full border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne shrink-0">
+          <i class="fa-solid fa-circle-half-stroke text-sm"></i>
+        </div>
+        <div class="space-y-1">
+          <h4 class="font-serif text-sm font-medium text-stone-900 dark:text-stone-100 tracking-wider">全站雙主題視覺記憶</h4>
+          <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+            自由切換「曜石暗夜」專注暗房與「宣紙晨光」明亮藝廊模式，所有子應用程式自動同步您的視覺偏好。
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-start space-x-4">
+        <div class="w-10 h-10 rounded-full border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne shrink-0">
+          <i class="fa-solid fa-file-image text-sm"></i>
+        </div>
+        <div class="space-y-1">
+          <h4 class="font-serif text-sm font-medium text-stone-900 dark:text-stone-100 tracking-wider">次世代全格式無縫支援</h4>
+          <p class="text-xs font-light text-stone-600 dark:text-stone-400 leading-relaxed">
+            內建 HEIC/HEIF 與 AVIF WASM 編解碼引擎，輕鬆駕馭手機高效率格式與專業無損影像輸出。
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 底部策展落款 (Footer) -->
+  <footer class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 py-8 border-t border-stone-300/60 dark:border-stone-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 dark:text-stone-500 tracking-wider">
+    <div class="font-display italic text-sm text-stone-600 dark:text-stone-400">
+      "Light is the ink with which every memory is written."
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-3">
+      <span>L'Atelier de Lumière</span>
+      <span>•</span>
+      <span>8 Curated Creative Suites</span>
+    </div>
+  </footer>
+
+  <!-- 互動腳本：主題同步、游標柔光與分類檢索 -->
+  <script>
+    // 1. 曜石暗夜 / 宣紙晨光主題切換 (與其餘 8 支程式共用 localStorage 'atelier_theme')
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    themeToggleBtn.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('atelier_theme', isDark ? 'dark' : 'light');
+    });
+
+    // 2. 游標跟隨柔光效果
+    const ambientGlow = document.getElementById('ambientGlow');
+    window.addEventListener('mousemove', (e) => {
+      if (ambientGlow) {
+        ambientGlow.style.left = `${e.clientX}px`;
+        ambientGlow.style.top = `${e.clientY}px`;
+      }
+    });
+
+    // 3. 分類篩選與關鍵字即時檢索
+    const filterPills = document.querySelectorAll('.filter-pill');
+    const searchInput = document.getElementById('pavilionSearch');
+    const cards = Array.from(document.querySelectorAll('.pavilion-card'));
+    const visibleCountBadge = document.getElementById('visibleCountBadge');
+    const emptySearchState = document.getElementById('emptySearchState');
+    const pavilionsGrid = document.getElementById('pavilionsGrid');
+
+    let currentCategory = 'all';
+
+    function filterPavilions() {
+      const query = searchInput.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      cards.forEach(card => {
+        const category = card.dataset.category;
+        const keywords = (card.dataset.keywords || '').toLowerCase();
+        const textContent = card.innerText.toLowerCase();
+
+        const matchesCategory = currentCategory === 'all' || category === currentCategory;
+        const matchesQuery = !query || keywords.includes(query) || textContent.includes(query);
+
+        if (matchesCategory && matchesQuery) {
+          card.classList.remove('hidden');
+          visibleCount++;
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+
+      visibleCountBadge.innerText = `${visibleCount} / ${cards.length} 展間`;
+      pavilionsGrid.classList.toggle('hidden', visibleCount === 0);
+      emptySearchState.classList.toggle('hidden', visibleCount > 0);
+    }
+
+    filterPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        filterPills.forEach(p => {
+          p.classList.remove('active', 'border-bronze', 'dark:border-champagne', 'bg-bronze/15', 'dark:bg-champagne/15', 'text-bronze', 'dark:text-champagne', 'font-medium');
+          p.classList.add('border-stone-300/80', 'dark:border-stone-800', 'bg-ivory/75', 'dark:bg-charcoal/75', 'text-stone-600', 'dark:text-stone-300');
+        });
+        pill.classList.add('active', 'border-bronze', 'dark:border-champagne', 'bg-bronze/15', 'dark:bg-champagne/15', 'text-bronze', 'dark:text-champagne', 'font-medium');
+        pill.classList.remove('border-stone-300/80', 'dark:border-stone-800', 'bg-ivory/75', 'dark:bg-charcoal/75', 'text-stone-600', 'dark:text-stone-300');
+
+        currentCategory = pill.dataset.filter;
+        filterPavilions();
+      });
+    });
+
+    searchInput.addEventListener('input', filterPavilions);
+  </script>
+</body>
+</html>
