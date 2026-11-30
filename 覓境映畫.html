@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lumière — 極簡毛玻璃覓境放映室</title>
+  <style>
+    :root {
+      --bg-void: #090A0D;
+      --glass-bg: rgba(22, 24, 30, 0.58);
+      --glass-bg-hover: rgba(32, 35, 44, 0.68);
+      --glass-border: rgba(255, 255, 255, 0.11);
+      --glass-highlight: rgba(255, 255, 255, 0.15);
+      --text-primary: rgba(255, 255, 255, 0.94);
+      --text-secondary: rgba(255, 255, 255, 0.54);
+      --text-muted: rgba(255, 255, 255, 0.34);
+      --accent-glow: rgba(140, 175, 255, 0.22);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-fluid: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Noto Sans TC", sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* 背景動態環境光層 */
+    #ambient-backdrop {
+      position: fixed;
+      inset: -15%;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 35%, var(--accent-glow), transparent 62%);
+      transition: background 1.2s var(--ease-fluid), opacity 0.8s ease;
+      opacity: 0.85;
+    }
+
+    /* 三層質感電影級毛玻璃元件 */
+    .glass-surface {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(165%);
+      -webkit-backdrop-filter: blur(28px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        inset 0 1px 0 0 var(--glass-highlight),
+        0 24px 48px -12px rgba(0, 0, 0, 0.65);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==================== 狀態 1：放映廳入口 (Welcome Dropzone) ==================== */
+    #welcome-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.65s var(--ease-fluid), transform 0.65s var(--ease-fluid);
+    }
+
+    #welcome-screen.hidden {
+      opacity: 0;
+      transform: scale(0.97);
+      pointer-events: none;
+    }
+
+    .welcome-card {
+      width: min(520px, 100%);
+      padding: 52px 40px;
+      border-radius: 32px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      transition: transform 0.45s var(--ease-spring), border-color 0.45s ease, box-shadow 0.45s ease;
+    }
+
+    .welcome-card.drag-over {
+      transform: scale(1.025);
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.3),
+        0 32px 64px -12px rgba(0, 0, 0, 0.8),
+        0 0 80px rgba(160, 195, 255, 0.18);
+    }
+
+    .lens-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      margin-bottom: 4px;
+    }
+
+    .welcome-title {
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+
+    .welcome-subtitle {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+      max-width: 340px;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-primary);
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.3s var(--ease-spring);
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .pill-btn.primary {
+      background: rgba(255, 255, 255, 0.92);
+      color: #090A0D;
+      border-color: transparent;
+      box-shadow: 0 8px 24px rgba(255, 255, 255, 0.16);
+    }
+
+    .pill-btn.primary:hover {
+      background: #FFFFFF;
+      box-shadow: 0 12px 28px rgba(255, 255, 255, 0.24);
+    }
+
+    /* ==================== 狀態 2：光影畫廊首頁 (Gallery View) ==================== */
+    #gallery-view {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      padding: 96px clamp(20px, 5vw, 64px) 80px;
+      max-width: 1520px;
+      margin: 0 auto;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px);
+      transition: opacity 0.6s var(--ease-fluid), transform 0.6s var(--ease-fluid);
+    }
+
+    #gallery-view.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* 頂部懸浮微膠囊導覽 */
+    .top-nav-pill {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      max-width: calc(100vw - 32px);
+    }
+
+    .nav-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.28s var(--ease-spring);
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--text-primary);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 0 2px;
+    }
+
+    .nav-icon-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .nav-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+
+    /* 可展開搜尋框 */
+    .nav-search-wrap {
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      width: 0;
+      opacity: 0;
+      transition: width 0.35s var(--ease-spring), opacity 0.25s ease;
+    }
+
+    .nav-search-wrap.open {
+      width: 160px;
+      opacity: 1;
+      margin-left: 4px;
+    }
+
+    .nav-search-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: var(--text-primary);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .nav-search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Hero 焦點舞台 */
+    .hero-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(320px, 48vh, 520px);
+      border-radius: 28px;
+      overflow: hidden;
+      margin-bottom: 44px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 32px 64px -16px rgba(0, 0, 0, 0.75);
+      cursor: pointer;
+      group: hero;
+    }
+
+    .hero-poster, .hero-preview-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.9s var(--ease-fluid), opacity 0.6s ease;
+    }
+
+    .hero-preview-video {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hero-stage.previewing .hero-preview-video {
+      opacity: 1;
+    }
+
+    .hero-stage:hover .hero-poster,
+    .hero-stage:hover .hero-preview-video {
+      transform: scale(1.025);
+    }
+
+    .hero-gradient {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to top,
+        rgba(9, 10, 13, 0.96) 0%,
+        rgba(9, 10, 13, 0.45) 45%,
+        rgba(9, 10, 13, 0.08) 100%
+      );
+    }
+
+    .hero-content {
+      position: absolute;
+      left: clamp(24px, 4vw, 48px);
+      right: clamp(24px, 4vw, 48px);
+      bottom: clamp(24px, 4vw, 44px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      font-size: clamp(24px, 3.2vw, 40px);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      max-width: 720px;
+    }
+
+    .hero-meta {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* 區段標題 */
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding: 0 4px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .section-count {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 電影寬幅網格 */
+    .cinema-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 22px;
+      margin-bottom: 48px;
+    }
+
+    /* 個人膠卷短片網格（保留原始直式/橫式比例瀑布流） */
+    .reels-grid {
+      columns: 4 220px;
+      column-gap: 20px;
+    }
+
+    .media-card {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), border-color 0.35s ease;
+      break-inside: avoid;
+      margin-bottom: 20px;
+    }
+
+    .cinema-grid .media-card {
+      aspect-ratio: 16 / 9;
+      margin-bottom: 0;
+    }
+
+    .media-card:hover {
+      transform: translateY(-4px) scale(1.015);
+      border-color: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 24px 42px -12px rgba(0, 0, 0, 0.8);
+    }
+
+    .media-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.65s var(--ease-fluid);
+    }
+
+    .reels-grid .media-card img {
+      height: auto;
+    }
+
+    .media-card:hover img {
+      transform: scale(1.04);
+    }
+
+    .card-duration {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.9);
+      background: rgba(12, 14, 18, 0.58);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      opacity: 0.88;
+    }
+
+    .card-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(9, 10, 13, 0.92) 0%, rgba(9, 10, 13, 0.2) 55%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 16px;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+    }
+
+    .media-card:hover .card-overlay {
+      opacity: 1;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .card-progress-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .card-progress-fill {
+      height: 100%;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+    }
+
+    /* ==================== 狀態 3：全螢幕無邊框播放器 (Theater View) ==================== */
+    #theater-view {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #050608;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.02);
+      transition: opacity 0.5s var(--ease-fluid), transform 0.5s var(--ease-fluid);
+    }
+
+    #theater-view.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    #theater-view.idle {
+      cursor: none;
+    }
+
+    /* 動態環境光場（離屏採樣模糊放大） */
+    #ambient-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: blur(110px) saturate(1.45);
+      opacity: 0.34;
+      transform: scale(1.15);
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+
+    #ambient-canvas.off {
+      opacity: 0;
+    }
+
+    #main-video {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      max-width: 100vw;
+      max-height: 100vh;
+      object-fit: contain;
+      outline: none;
+      transition: filter 0.45s var(--ease-fluid);
+    }
+
+    /* 電影色彩濾鏡預設 */
+    #main-video.grade-warm {
+      filter: brightness(var(--video-brightness, 1)) contrast(1.06) saturate(1.14) sepia(0.14);
+    }
+
+    #main-video.grade-cool {
+      filter: brightness(var(--video-brightness, 1)) contrast(1.08) saturate(0.92) hue-rotate(-6deg);
+    }
+
+    #main-video.grade-original {
+      filter: brightness(var(--video-brightness, 1));
+    }
+
+    /* 頂部懸浮返回與片名膠囊 */
+    .theater-top-bar {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      right: 24px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      transition: opacity 0.45s var(--ease-fluid), transform 0.45s var(--ease-fluid);
+    }
+
+    #theater-view.idle .theater-top-bar {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+
+    .back-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 18px 9px 14px;
+      border-radius: 999px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      max-width: min(560px, 75vw);
+      transition: transform 0.3s var(--ease-spring), background 0.3s ease;
+    }
+
+    .back-pill:hover {
+      background: var(--glass-bg-hover);
+      transform: translateX(-2px);
+    }
+
+    .back-pill span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 電影級字幕層 */
+    #subtitle-layer {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: 108px;
+      z-index: 6;
+      text-align: center;
+      pointer-events: none;
+      transition: bottom 0.45s var(--ease-fluid), font-size 0.25s ease;
+    }
+
+    #theater-view.idle #subtitle-layer {
+      bottom: 52px;
+    }
+
+    .subtitle-line {
+      display: inline-block;
+      font-size: clamp(17px, 2.2vw, 26px);
+      font-weight: 500;
+      line-height: 1.48;
+      letter-spacing: 0.015em;
+      color: rgba(255, 255, 255, 0.96);
+      text-shadow:
+        0 2px 14px rgba(0, 0, 0, 0.9),
+        0 1px 3px rgba(0, 0, 0, 0.98);
+      padding: 2px 10px;
+      white-space: pre-line;
+    }
+
+    /* 鍵盤/手勢 HUD 微回饋 */
+    #hud-indicator {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      z-index: 15;
+      padding: 16px 24px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-primary);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.28s var(--ease-spring);
+    }
+
+    #hud-indicator.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* 底部懸浮控制膠囊 (Floating Control Pill) */
+    .control-pill-wrapper {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      z-index: 12;
+      width: min(760px, calc(100vw - 32px));
+      transition: opacity 0.45s var(--ease-fluid), transform 0.45s var(--ease-fluid);
+    }
+
+    #theater-view.idle .control-pill-wrapper {
+      opacity: 0;
+      transform: translate(-50%, 12px);
+      pointer-events: none;
+    }
+
+    .control-pill {
+      border-radius: 26px;
+      padding: 14px 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 光纖時間進度軸 */
+    .scrubber-container {
+      position: relative;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .scrubber-track {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      transition: height 0.22s var(--ease-spring);
+      overflow: hidden;
+    }
+
+    .scrubber-container:hover .scrubber-track {
+      height: 6px;
+    }
+
+    .scrubber-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: #FFFFFF;
+      border-radius: 999px;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.75);
+    }
+
+    /* 時間軸懸停即時縮圖預覽視窗 */
+    .scrubber-preview {
+      position: absolute;
+      bottom: 26px;
+      left: 0;
+      transform: translateX(-50%) translateY(6px);
+      width: 168px;
+      border-radius: 14px;
+      overflow: hidden;
+      padding: 4px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.25s var(--ease-spring);
+    }
+
+    .scrubber-container:hover .scrubber-preview.ready {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .scrubber-preview canvas {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      display: block;
+      background: #000;
+    }
+
+    .scrubber-preview-time {
+      text-align: center;
+      font-size: 11px;
+      padding: 4px 0 2px;
+      color: var(--text-primary);
+    }
+
+    /* 控制列下層按鈕群 */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .controls-left, .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.85);
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      transform: scale(1.06);
+    }
+
+    .ctrl-btn.active {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .time-readout {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 0 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .time-readout strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    /* 音量微滑桿 */
+    .volume-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .volume-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 68px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+    }
+
+    /* 放映師控制台浮層 (Studio Popover) */
+    .studio-popover {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 14px);
+      width: min(310px, calc(100vw - 32px));
+      border-radius: 22px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+      pointer-events: none;
+      transition: opacity 0.28s var(--ease-fluid), transform 0.28s var(--ease-spring);
+    }
+
+    .studio-popover.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .studio-row {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .studio-label-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .studio-label-bar strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .chip-group {
+      display: flex;
+      gap: 5px;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 3px;
+      border-radius: 12px;
+    }
+
+    .chip-btn {
+      flex: 1;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 0;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chip-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .chip-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+    }
+
+    .studio-action-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .studio-action-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* 片尾「下一部放映」自動連播卡片 */
+    .up-next-card {
+      position: absolute;
+      right: 28px;
+      bottom: 118px;
+      z-index: 14;
+      width: 280px;
+      border-radius: 20px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 0.4s var(--ease-fluid), transform 0.4s var(--ease-spring);
+    }
+
+    .up-next-card.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .up-next-thumb {
+      width: 82px;
+      height: 50px;
+      border-radius: 11px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .up-next-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .up-next-tag {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.65);
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+
+    .up-next-title {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 全域拖曳遮罩提示 */
+    #global-drop-overlay {
+      position: fixed;
+      inset: 16px;
+      z-index: 100;
+      border-radius: 28px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.38);
+      background: rgba(12, 14, 20, 0.72);
+      backdrop-filter: blur(24px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #global-drop-overlay.active {
+      opacity: 1;
+    }
+
+    @media (max-width: 640px) {
+      .volume-slider {
+        display: none;
+      }
+      .control-pill {
+        padding: 12px 14px 10px;
+        border-radius: 22px;
+      }
+      .up-next-card {
+        right: 16px;
+        left: 16px;
+        width: auto;
+        bottom: 108px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 背景動態環境光 -->
+  <div id="ambient-backdrop"></div>
+
+  <!-- 隱藏的原生檔案選取器 -->
+  <input type="file" id="file-input" multiple accept="video/*,.srt,.vtt,.mkv" hidden />
+  <input type="file" id="folder-input" webkitdirectory directory multiple hidden />
+  <input type="file" id="subtitle-input" accept=".srt,.vtt" hidden />
+
+  <!-- ==================== 狀態 1：放映廳入口 ==================== -->
+  <section id="welcome-screen">
+    <div class="welcome-card glass-surface" id="welcome-card">
+      <div class="lens-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="4"/>
+          <polygon points="10 9 15 12 10 15 10 9" fill="rgba(255,255,255,0.92)"/>
+        </svg>
+      </div>
+      <h1 class="welcome-title">Lumière 覓境放映室</h1>
+      <p class="welcome-subtitle">
+        將電影、影集或個人攝影短片直接拖入視窗，支援自動配對 .srt / .vtt 字幕與即時動態環境光場。
+      </p>
+      <div class="action-row">
+        <button class="pill-btn primary" id="btn-pick-files">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          選取影片檔案
+        </button>
+        <button class="pill-btn" id="btn-pick-folder">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          開啟資料夾
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 狀態 2：光影畫廊首頁 ==================== -->
+  <main id="gallery-view">
+    <nav class="top-nav-pill glass-surface">
+      <button class="nav-tab active" data-filter="all">全部光影</button>
+      <button class="nav-tab" data-filter="cinema">電影寬幅</button>
+      <button class="nav-tab" data-filter="reels">個人膠卷</button>
+      <div class="nav-divider"></div>
+      <div class="nav-search-wrap" id="nav-search-wrap">
+        <input type="text" class="nav-search-input" id="nav-search-input" placeholder="搜尋片名..." />
+      </div>
+      <button class="nav-icon-btn" id="btn-toggle-search" title="搜尋影片">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="nav-icon-btn" id="btn-add-more" title="加入更多影片或字幕">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </nav>
+
+    <!-- Hero 焦點舞台 -->
+    <div id="hero-container"></div>
+
+    <!-- 電影寬幅區 -->
+    <section id="cinema-section">
+      <div class="section-header">
+        <h2 class="section-title">電影與劇集</h2>
+        <span class="section-count tabular" id="cinema-count">0 部</span>
+      </div>
+      <div class="cinema-grid" id="cinema-grid"></div>
+    </section>
+
+    <!-- 個人膠卷短片區 -->
+    <section id="reels-section">
+      <div class="section-header">
+        <h2 class="section-title">個人膠卷與短片</h2>
+        <span class="section-count tabular" id="reels-count">0 段</span>
+      </div>
+      <div class="reels-grid" id="reels-grid"></div>
+    </section>
+  </main>
+
+  <!-- ==================== 狀態 3：全螢幕無邊框播放器 ==================== -->
+  <section id="theater-view">
+    <!-- 即時環境光畫布 -->
+    <canvas id="ambient-canvas" width="32" height="18"></canvas>
+
+    <!-- 主影片視窗 -->
+    <video id="main-video" class="grade-original" playsinline></video>
+
+    <!-- 頂部返回與片名膠囊 -->
+    <div class="theater-top-bar">
+      <button class="back-pill glass-surface" id="btn-back-gallery">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span id="theater-title">影片標題</span>
+      </button>
+    </div>
+
+    <!-- 電影級字幕層 -->
+    <div id="subtitle-layer">
+      <div class="subtitle-line" id="subtitle-text"></div>
+    </div>
+
+    <!-- 快捷鍵微光 HUD -->
+    <div class="glass-surface tabular" id="hud-indicator"></div>
+
+    <!-- 片尾「下一部放映」自動連播膠囊 -->
+    <div class="up-next-card glass-surface" id="up-next-card">
+      <img class="up-next-thumb" id="up-next-thumb" src="" alt="" />
+      <div class="up-next-info">
+        <div class="up-next-tag tabular" id="up-next-countdown">即將播放下一部 · 10s</div>
+        <div class="up-next-title" id="up-next-title">下一部影片</div>
+      </div>
+    </div>
+
+    <!-- 底部懸浮毛玻璃控制膠囊 -->
+    <div class="control-pill-wrapper">
+      <!-- 放映師控制台浮層 -->
+      <div class="studio-popover glass-surface" id="studio-popover">
+        <div class="studio-row">
+          <div class="studio-label-bar">
+            <span>播放速度</span>
+            <strong class="tabular" id="studio-speed-label">1.0x</strong>
+          </div>
+          <div class="chip-group" id="speed-chips">
+            <button class="chip-btn" data-speed="0.75">0.75x</button>
+            <button class="chip-btn active" data-speed="1">1.0x</button>
+            <button class="chip-btn" data-speed="1.25">1.25x</button>
+            <button class="chip-btn" data-speed="1.5">1.5x</button>
+            <button class="chip-btn" data-speed="2">2.0x</button>
+          </div>
+        </div>
+
+        <div class="studio-row">
+          <div class="studio-label-bar">
+            <span>字幕字級</span>
+            <strong id="studio-subsize-label">標準</strong>
+          </div>
+          <div class="chip-group" id="subsize-chips">
+            <button class="chip-btn" data-size="clamp(14px, 1.8vw, 21px)" data-label="精巧">精巧</button>
+            <button class="chip-btn active" data-size="clamp(17px, 2.2vw, 26px)" data-label="標準">標準</button>
+            <button class="chip-btn" data-size="clamp(21px, 2.7vw, 32px)" data-label="劇院大字">劇院大字</button>
+          </div>
+        </div>
+
+        <div class="studio-row">
+          <div class="studio-label-bar">
+            <span>字幕時間軸微調</span>
+            <strong class="tabular" id="studio-subdelay-label">0.0s</strong>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <div class="chip-group" style="flex:1;">
+              <button class="chip-btn" id="btn-sub-delay-minus">-0.2s</button>
+              <button class="chip-btn" id="btn-sub-delay-plus">+0.2s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-row">
+          <div class="studio-label-bar">
+            <span>電影色彩濾鏡</span>
+            <strong id="studio-grade-label">原生</strong>
+          </div>
+          <div class="chip-group" id="color-grade-chips">
+            <button class="chip-btn active" data-grade="grade-original" data-label="原生">原生</button>
+            <button class="chip-btn" data-grade="grade-warm" data-label="膠卷暖色">膠卷暖色</button>
+            <button class="chip-btn" data-grade="grade-cool" data-label="冷調劇院">冷調劇院</button>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button class="studio-action-btn" id="btn-load-sub-file" style="flex:1;">
+            載入字幕 (.srt)
+          </button>
+          <button class="studio-action-btn" id="btn-capture-still" style="flex:1;">
+            定格儲存劇照
+          </button>
+        </div>
+      </div>
+
+      <div class="control-pill glass-surface" id="control-pill">
+        <!-- 光纖時間軸 -->
+        <div class="scrubber-container" id="scrubber-container">
+          <div class="scrubber-preview glass-surface" id="scrubber-preview">
+            <canvas id="preview-canvas" width="160" height="90"></canvas>
+            <div class="scrubber-preview-time tabular" id="preview-time">00:00</div>
+          </div>
+          <div class="scrubber-track">
+            <div class="scrubber-fill" id="scrubber-fill"></div>
+          </div>
+        </div>
+
+        <!-- 控制按鈕列 -->
+        <div class="controls-row">
+          <div class="controls-left">
+            <button class="ctrl-btn" id="btn-play-pause" title="播放 / 暫停 (Space)">
+              <svg id="icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <div class="time-readout tabular">
+              <strong id="time-current">00:00</strong> / <span id="time-duration">00:00</span>
+            </div>
+          </div>
+
+          <div class="controls-right">
+            <div class="volume-group">
+              <button class="ctrl-btn" id="btn-mute" title="靜音 (M)">
+                <svg id="icon-vol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg id="icon-muted" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              </button>
+              <input type="range" class="volume-slider" id="volume-slider" min="0" max="1" step="0.02" value="1" />
+            </div>
+
+            <button class="ctrl-btn active" id="btn-sub-toggle" title="開關字幕 / 拖入字幕檔">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg>
+            </button>
+
+            <button class="ctrl-btn active" id="btn-ambient-toggle" title="劇院動態環境光">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+
+            <button class="ctrl-btn" id="btn-studio-toggle" title="放映師控制台">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            </button>
+
+            <button class="ctrl-btn" id="btn-fullscreen" title="全螢幕 (F)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 全域拖曳感應層 -->
+  <div id="global-drop-overlay">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <div style="font-size:17px; font-weight:500;">釋放以加入影片或載入字幕</div>
+    <div style="font-size:13px; color:var(--text-secondary);">支援 MP4、MOV、WebM、MKV 與 .SRT / .VTT 字幕</div>
+  </div>
+
+  <script>
+    /**
+     * Lumière — 極簡毛玻璃私人放映室核心引擎
+     */
+    const state = {
+      mediaList: [],         // { id, title, rawName, url, file, duration, aspect, poster, accentColor, category, cues }
+      subtitleMap: new Map(), // baseName -> File
+      filter: 'all',
+      searchQuery: '',
+      activeMedia: null,
+      subtitlesEnabled: true,
+      subtitleOffset: 0,
+      colorGrade: 'grade-original',
+      videoBrightness: 1,
+      ambientEnabled: true,
+      studioOpen: false,
+      isDraggingScrubber: false,
+      idleTimer: null,
+      hudTimer: null,
+      ambientRAF: null,
+      previewVideo: document.createElement('video'),
+      previewReady: false
+    };
+
+    state.previewVideo.muted = true;
+    state.previewVideo.preload = 'metadata';
+
+    // DOM 快取
+    const els = {
+      ambientBackdrop: document.getElementById('ambient-backdrop'),
+      welcomeScreen: document.getElementById('welcome-screen'),
+      welcomeCard: document.getElementById('welcome-card'),
+      galleryView: document.getElementById('gallery-view'),
+      theaterView: document.getElementById('theater-view'),
+      heroContainer: document.getElementById('hero-container'),
+      cinemaSection: document.getElementById('cinema-section'),
+      reelsSection: document.getElementById('reels-section'),
+      cinemaGrid: document.getElementById('cinema-grid'),
+      reelsGrid: document.getElementById('reels-grid'),
+      cinemaCount: document.getElementById('cinema-count'),
+      reelsCount: document.getElementById('reels-count'),
+      mainVideo: document.getElementById('main-video'),
+      ambientCanvas: document.getElementById('ambient-canvas'),
+      theaterTitle: document.getElementById('theater-title'),
+      subtitleText: document.getElementById('subtitle-text'),
+      hudIndicator: document.getElementById('hud-indicator'),
+      scrubberContainer: document.getElementById('scrubber-container'),
+      scrubberFill: document.getElementById('scrubber-fill'),
+      scrubberPreview: document.getElementById('scrubber-preview'),
+      previewCanvas: document.getElementById('preview-canvas'),
+      previewTime: document.getElementById('preview-time'),
+      timeCurrent: document.getElementById('time-current'),
+      timeDuration: document.getElementById('time-duration'),
+      iconPlay: document.getElementById('icon-play'),
+      iconPause: document.getElementById('icon-pause'),
+      iconVol: document.getElementById('icon-vol'),
+      iconMuted: document.getElementById('icon-muted'),
+      volumeSlider: document.getElementById('volume-slider'),
+      btnSubToggle: document.getElementById('btn-sub-toggle'),
+      btnAmbientToggle: document.getElementById('btn-ambient-toggle'),
+      btnStudioToggle: document.getElementById('btn-studio-toggle'),
+      studioPopover: document.getElementById('studio-popover'),
+      upNextCard: document.getElementById('up-next-card'),
+      upNextThumb: document.getElementById('up-next-thumb'),
+      upNextTitle: document.getElementById('up-next-title'),
+      upNextCountdown: document.getElementById('up-next-countdown'),
+      navSearchWrap: document.getElementById('nav-search-wrap'),
+      navSearchInput: document.getElementById('nav-search-input'),
+      globalDropOverlay: document.getElementById('global-drop-overlay'),
+      fileInput: document.getElementById('file-input'),
+      folderInput: document.getElementById('folder-input'),
+      subtitleInput: document.getElementById('subtitle-input')
+    };
+
+    // ==================== 工具函式 ====================
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function cleanTitle(filename) {
+      return filename
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[._]/g, ' ')
+        .replace(/\b(1080p|2160p|4K|720p|x264|x265|HEVC|WEB-DL|BluRay|HDR|AAC|DTS)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function getBaseName(filename) {
+      return filename.replace(/\.[^/.]+$/, '').toLowerCase();
+    }
+
+    function getSavedProgress(title) {
+      try {
+        const data = JSON.parse(localStorage.getItem('lumiere_progress') || '{}');
+        return data[title] || 0;
+      } catch {
+        return 0;
+      }
+    }
+
+    function saveProgress(title, ratio) {
+      try {
+        const data = JSON.parse(localStorage.getItem('lumiere_progress') || '{}');
+        data[title] = ratio > 0.96 ? 0 : ratio;
+        localStorage.setItem('lumiere_progress', JSON.stringify(data));
+      } catch {}
+    }
+
+    function showHUD(iconSvg, label) {
+      els.hudIndicator.innerHTML = `${iconSvg}<span>${label}</span>`;
+      els.hudIndicator.classList.add('visible');
+      clearTimeout(state.hudTimer);
+      state.hudTimer = setTimeout(() => {
+        els.hudIndicator.classList.remove('visible');
+      }, 650);
+    }
+
+    // ==================== 字幕解析引擎 (.srt / .vtt，自動偵測 UTF-8 / Big5) ====================
+    async function parseSubtitleFile(file) {
+      const buffer = await file.arrayBuffer();
+      let text = '';
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      } catch {
+        text = new TextDecoder('big5').decode(buffer);
+      }
+
+      const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const blocks = normalized.split(/\n\n+/);
+      const cues = [];
+
+      const timeToSec = (str) => {
+        const parts = str.trim().replace(',', '.').split(':');
+        if (parts.length === 3) {
+          return parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2]);
+        }
+        if (parts.length === 2) {
+          return parseFloat(parts[0]) * 60 + parseFloat(parts[1]);
+        }
+        return 0;
+      };
+
+      for (const block of blocks) {
+        const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+        const timeLineIdx = lines.findIndex((l) => l.includes('-->'));
+        if (timeLineIdx !== -1) {
+          const [startStr, endStr] = lines[timeLineIdx].split('-->');
+          const start = timeToSec(startStr);
+          const end = timeToSec(endStr.split(' ')[0]);
+          const content = lines
+            .slice(timeLineIdx + 1)
+            .join('\n')
+            .replace(/<[^>]+>/g, '');
+          if (content) cues.push({ start, end, text: content });
+        }
+      }
+      return cues;
+    }
+
+    // ==================== 智慧提取關鍵影格封面與畫面主色調 ====================
+    function extractMediaMetadata(file) {
+      return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const tempVideo = document.createElement('video');
+        tempVideo.src = url;
+        tempVideo.muted = true;
+        tempVideo.playsInline = true;
+        tempVideo.preload = 'metadata';
+
+        const cleanup = () => {
+          tempVideo.removeAttribute('src');
+          tempVideo.load();
+        };
+
+        tempVideo.onloadedmetadata = () => {
+          const duration = tempVideo.duration || 0;
+          const aspect = (tempVideo.videoWidth || 16) / (tempVideo.videoHeight || 9);
+          // 跳過片頭黑幕，取 15% 處畫面
+          tempVideo.currentTime = Math.min(Math.max(duration * 0.15, 0.5), Math.max(duration - 0.5, 0));
+
+          tempVideo.onseeked = () => {
+            const canvas = document.createElement('canvas');
+            const w = 480;
+            const h = Math.round(w / aspect);
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(tempVideo, 0, 0, w, h);
+
+            // 採樣主色調
+            const sample = ctx.getImageData(0, 0, w, h).data;
+            let r = 0, g = 0, b = 0, count = 0;
+            for (let i = 0; i < sample.length; i += 64) {
+              r += sample[i];
+              g += sample[i + 1];
+              b += sample[i + 2];
+              count++;
+            }
+            r = Math.round(r / count);
+            g = Math.round(g / count);
+            b = Math.round(b / count);
+
+            const poster = canvas.toDataURL('image/jpeg', 0.84);
+            cleanup();
+            resolve({
+              id: crypto.randomUUID(),
+              title: cleanTitle(file.name),
+              rawName: file.name,
+              url,
+              file,
+              duration,
+              aspect,
+              poster,
+              accentColor: `rgba(${r}, ${g}, ${b}, 0.28)`,
+              category: aspect >= 1.38 ? 'cinema' : 'reels',
+              cues: []
+            });
+          };
+        };
+
+        tempVideo.onerror = () => {
+          cleanup();
+          resolve(null);
+        };
+      });
+    }
+
+    // ==================== 處理匯入的檔案（影片 + 同名字幕自動配對） ====================
+    async function handleIncomingFiles(fileList) {
+      const files = Array.from(fileList);
+      const videoFiles = [];
+
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.srt') || lower.endsWith('.vtt')) {
+          state.subtitleMap.set(getBaseName(f.name), f);
+          // 若正在播放影片且直接拖入字幕，立即套用
+          if (state.activeMedia && els.theaterView.classList.contains('active')) {
+            const cues = await parseSubtitleFile(f);
+            state.activeMedia.cues = cues;
+            state.subtitlesEnabled = true;
+            els.btnSubToggle.classList.add('active');
+            showHUD(
+              `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 15h4M15 15h2"/></svg>`,
+              `已載入字幕 (${cues.length} 句)`
+            );
+          }
+        } else if (f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v)$/i.test(lower)) {
+          videoFiles.push(f);
+        }
+      }
+
+      if (videoFiles.length === 0) return;
+
+      for (const vf of videoFiles) {
+        const item = await extractMediaMetadata(vf);
+        if (!item) continue;
+        const matchedSub = state.subtitleMap.get(getBaseName(vf.name));
+        if (matchedSub) {
+          item.cues = await parseSubtitleFile(matchedSub);
+        }
+        state.mediaList.push(item);
+      }
+
+      // 若之前有先放影片、後來補拖同名字幕，也自動補配對
+      for (const item of state.mediaList) {
+        if (item.cues.length === 0) {
+          const matchedSub = state.subtitleMap.get(getBaseName(item.rawName));
+          if (matchedSub) {
+            item.cues = await parseSubtitleFile(matchedSub);
+          }
+        }
+      }
+
+      els.welcomeScreen.classList.add('hidden');
+      els.galleryView.classList.add('active');
+      renderGallery();
+    }
+
+    // ==================== 渲染光影畫廊首頁 ====================
+    function renderGallery() {
+      const query = state.searchQuery.trim().toLowerCase();
+      const filteredList = query
+        ? state.mediaList.filter((m) => m.title.toLowerCase().includes(query))
+        : state.mediaList;
+
+      const cinemaItems = filteredList.filter((m) => m.category === 'cinema');
+      const reelItems = filteredList.filter((m) => m.category === 'reels');
+
+      // Hero 舞台（優先挑第一部電影寬幅，否則挑第一部影片）
+      const heroItem = cinemaItems[0] || filteredList[0];
+      if (heroItem) {
+        els.ambientBackdrop.style.background = `radial-gradient(circle at 50% 30%, ${heroItem.accentColor}, transparent 65%)`;
+        els.heroContainer.innerHTML = `
+          <div class="hero-stage" id="hero-stage">
+            <img class="hero-poster" src="${heroItem.poster}" alt="${heroItem.title}" />
+            <video class="hero-preview-video" src="${heroItem.url}" muted loop playsinline></video>
+            <div class="hero-gradient"></div>
+            <div class="hero-content">
+              <div>
+                <div class="hero-badge">焦點放映 · ${heroItem.category === 'cinema' ? '電影寬幅' : '個人膠卷'}</div>
+                <h2 class="hero-title">${heroItem.title}</h2>
+                <div class="hero-meta tabular">
+                  <span>片長 ${formatTime(heroItem.duration)}</span>
+                  ${heroItem.cues.length ? '<span>· 內建外掛字幕</span>' : ''}
+                </div>
+              </div>
+              <button class="pill-btn primary">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                立即放映
+              </button>
+            </div>
+          </div>
+        `;
+
+        const heroStage = document.getElementById('hero-stage');
+        const heroVideo = heroStage.querySelector('video');
+        let hoverTimer = null;
+
+        heroStage.addEventListener('mouseenter', () => {
+          els.ambientBackdrop.style.background = `radial-gradient(circle at 50% 30%, ${heroItem.accentColor}, transparent 65%)`;
+          hoverTimer = setTimeout(() => {
+            heroVideo.currentTime = Math.min(heroItem.duration * 0.2, 5);
+            heroVideo.play().catch(() => {});
+            heroStage.classList.add('previewing');
+          }, 700);
+        });
+
+        heroStage.addEventListener('mouseleave', () => {
+          clearTimeout(hoverTimer);
+          heroStage.classList.remove('previewing');
+          heroVideo.pause();
+        });
+
+        heroStage.addEventListener('click', () => openTheater(heroItem));
+      }
+
+      // 依導覽列篩選顯示區塊
+      els.cinemaSection.style.display =
+        (state.filter === 'all' || state.filter === 'cinema') && cinemaItems.length > 0 ? 'block' : 'none';
+      els.reelsSection.style.display =
+        (state.filter === 'all' || state.filter === 'reels') && reelItems.length > 0 ? 'block' : 'none';
+
+      els.cinemaCount.textContent = `${cinemaItems.length} 部`;
+      els.reelsCount.textContent = `${reelItems.length} 段`;
+
+      els.cinemaGrid.innerHTML = '';
+      cinemaItems.forEach((item) => els.cinemaGrid.appendChild(createMediaCard(item)));
+
+      els.reelsGrid.innerHTML = '';
+      reelItems.forEach((item) => els.reelsGrid.appendChild(createMediaCard(item)));
+    }
+
+    function createMediaCard(item) {
+      const card = document.createElement('div');
+      card.className = 'media-card';
+      const progress = getSavedProgress(item.title);
+
+      card.innerHTML = `
+        <img src="${item.poster}" alt="${item.title}" loading="lazy" />
+        <div class="card-duration tabular">${formatTime(item.duration)}</div>
+        <div class="card-overlay">
+          <div class="card-title">${item.title}</div>
+          ${item.cues.length ? '<div class="card-sub">已配對字幕</div>' : ''}
+        </div>
+        ${progress > 0.02 ? `<div class="card-progress-track"><div class="card-progress-fill" style="width:${(progress * 100).toFixed(1)}%"></div></div>` : ''}
+      `;
+
+      card.addEventListener('mouseenter', () => {
+        els.ambientBackdrop.style.background = `radial-gradient(circle at 50% 35%, ${item.accentColor}, transparent 65%)`;
+      });
+
+      card.addEventListener('click', () => openTheater(item));
+      return card;
+    }
+
+    // ==================== 全螢幕無邊框播放器邏輯 ====================
+    function openTheater(item) {
+      state.activeMedia = item;
+      state.subtitleOffset = 0;
+      document.getElementById('studio-subdelay-label').textContent = '0.0s';
+      els.upNextCard.classList.remove('visible');
+      els.theaterTitle.textContent = item.title;
+      els.mainVideo.src = item.url;
+      els.subtitleText.textContent = '';
+
+      // 載入時間軸縮圖預覽專用影片源
+      state.previewReady = false;
+      state.previewVideo.src = item.url;
+      state.previewVideo.onloadeddata = () => {
+        state.previewReady = true;
+      };
+
+      // 恢復上次觀看進度
+      const savedRatio = getSavedProgress(item.title);
+      els.mainVideo.onloadedmetadata = () => {
+        els.timeDuration.textContent = formatTime(els.mainVideo.duration);
+        if (savedRatio > 0.02 && savedRatio < 0.95) {
+          els.mainVideo.currentTime = els.mainVideo.duration * savedRatio;
+        }
+        els.mainVideo.play().catch(() => {});
+      };
+
+      els.theaterView.classList.add('active');
+      resetIdleTimer();
+      startAmbientLoop();
+    }
+
+    function closeTheater() {
+      if (state.activeMedia && els.mainVideo.duration) {
+        saveProgress(state.activeMedia.title, els.mainVideo.currentTime / els.mainVideo.duration);
+      }
+      els.mainVideo.pause();
+      els.mainVideo.removeAttribute('src');
+      els.mainVideo.load();
+      cancelAnimationFrame(state.ambientRAF);
+      els.theaterView.classList.remove('active', 'idle');
+      els.upNextCard.classList.remove('visible');
+      closeStudioPopover();
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      renderGallery();
+    }
+
+    function getNextMediaItem() {
+      if (!state.activeMedia || state.mediaList.length < 2) return null;
+      const idx = state.mediaList.findIndex((m) => m.id === state.activeMedia.id);
+      if (idx === -1 || idx + 1 >= state.mediaList.length) return null;
+      return state.mediaList[idx + 1];
+    }
+
+    function closeStudioPopover() {
+      state.studioOpen = false;
+      els.studioPopover.classList.remove('open');
+      els.btnStudioToggle.classList.remove('active');
+    }
+
+    // 即時離屏環境光渲染迴圈
+    function startAmbientLoop() {
+      const ctx = els.ambientCanvas.getContext('2d', { alpha: false });
+      let lastDraw = 0;
+
+      const renderFrame = (now) => {
+        if (!els.theaterView.classList.contains('active')) return;
+        if (state.ambientEnabled && !els.mainVideo.paused && now - lastDraw > 90) {
+          ctx.drawImage(els.mainVideo, 0, 0, 32, 18);
+          lastDraw = now;
+        }
+        state.ambientRAF = requestAnimationFrame(renderFrame);
+      };
+      state.ambientRAF = requestAnimationFrame(renderFrame);
+    }
+
+    // 滑鼠靜止 2.2 秒自動隱形控制膠囊
+    function resetIdleTimer() {
+      els.theaterView.classList.remove('idle');
+      clearTimeout(state.idleTimer);
+      state.idleTimer = setTimeout(() => {
+        if (!els.mainVideo.paused && !state.isDraggingScrubber && !state.studioOpen) {
+          els.theaterView.classList.add('idle');
+        }
+      }, 2200);
+    }
+
+    function togglePlayPause() {
+      if (els.mainVideo.paused) {
+        els.mainVideo.play();
+        showHUD(
+          `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+          '播放'
+        );
+      } else {
+        els.mainVideo.pause();
+        showHUD(
+          `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
+          '暫停'
+        );
+      }
+      resetIdleTimer();
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        els.theaterView.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // ==================== 播放器事件綁定 ====================
+    els.mainVideo.addEventListener('play', () => {
+      els.iconPlay.style.display = 'none';
+      els.iconPause.style.display = 'block';
+    });
+
+    els.mainVideo.addEventListener('pause', () => {
+      els.iconPlay.style.display = 'block';
+      els.iconPause.style.display = 'none';
+      els.theaterView.classList.remove('idle');
+    });
+
+    els.mainVideo.addEventListener('ended', () => {
+      const nextItem = getNextMediaItem();
+      if (nextItem) {
+        openTheater(nextItem);
+      }
+    });
+
+    els.mainVideo.addEventListener('timeupdate', () => {
+      const cur = els.mainVideo.currentTime;
+      const dur = els.mainVideo.duration || 1;
+      if (!state.isDraggingScrubber) {
+        els.scrubberFill.style.width = `${(cur / dur) * 100}%`;
+      }
+      els.timeCurrent.textContent = formatTime(cur);
+
+      // 更新電影級字幕（含時間軸偏移校正）
+      if (state.subtitlesEnabled && state.activeMedia?.cues?.length) {
+        const adjustedTime = cur + state.subtitleOffset;
+        const activeCue = state.activeMedia.cues.find((c) => adjustedTime >= c.start && adjustedTime <= c.end);
+        els.subtitleText.textContent = activeCue ? activeCue.text : '';
+      } else {
+        els.subtitleText.textContent = '';
+      }
+
+      // 片尾最後 12 秒顯示「下一部放映」自動連播膠囊
+      const remaining = dur - cur;
+      const nextItem = getNextMediaItem();
+      if (nextItem && dur > 15 && remaining <= 12 && remaining > 0.2) {
+        els.upNextThumb.src = nextItem.poster;
+        els.upNextTitle.textContent = nextItem.title;
+        els.upNextCountdown.textContent = `即將播放下一部 · ${Math.ceil(remaining)}s`;
+        els.upNextCard.classList.add('visible');
+      } else {
+        els.upNextCard.classList.remove('visible');
+      }
+    });
+
+    // 點擊進度軸與即時畫面預覽
+    function seekByEvent(e) {
+      const rect = els.scrubberContainer.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      els.scrubberFill.style.width = `${ratio * 100}%`;
+      if (els.mainVideo.duration) {
+        els.mainVideo.currentTime = ratio * els.mainVideo.duration;
+      }
+    }
+
+    els.scrubberContainer.addEventListener('mousedown', (e) => {
+      state.isDraggingScrubber = true;
+      seekByEvent(e);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (els.theaterView.classList.contains('active')) {
+        resetIdleTimer();
+      }
+      if (state.isDraggingScrubber) {
+        seekByEvent(e);
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      state.isDraggingScrubber = false;
+    });
+
+    // 時間軸懸停即時縮圖採樣
+    let previewSeekLock = false;
+    els.scrubberContainer.addEventListener('mousemove', (e) => {
+      const dur = els.mainVideo.duration;
+      if (!dur) return;
+      const rect = els.scrubberContainer.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const hoverTime = ratio * dur;
+
+      // 限制預覽視窗不超出控制列左右邊緣
+      const clampedX = Math.max(88, Math.min(rect.width - 88, e.clientX - rect.left));
+      els.scrubberPreview.style.left = `${clampedX}px`;
+      els.previewTime.textContent = formatTime(hoverTime);
+
+      if (state.previewReady && !previewSeekLock) {
+        els.scrubberPreview.classList.add('ready');
+        previewSeekLock = true;
+        state.previewVideo.currentTime = hoverTime;
+        state.previewVideo.onseeked = () => {
+          const pCtx = els.previewCanvas.getContext('2d');
+          pCtx.drawImage(state.previewVideo, 0, 0, 160, 90);
+          previewSeekLock = false;
+        };
+      }
+    });
+
+    // 控制列按鈕事件
+    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+    els.mainVideo.addEventListener('click', () => {
+      if (state.studioOpen) {
+        closeStudioPopover();
+        return;
+      }
+      togglePlayPause();
+    });
+    els.mainVideo.addEventListener('dblclick', toggleFullscreen);
+    document.getElementById('btn-back-gallery').addEventListener('click', closeTheater);
+    document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+
+    els.upNextCard.addEventListener('click', () => {
+      const nextItem = getNextMediaItem();
+      if (nextItem) openTheater(nextItem);
+    });
+
+    // 放映師控制台浮層互動
+    els.btnStudioToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.studioOpen = !state.studioOpen;
+      els.studioPopover.classList.toggle('open', state.studioOpen);
+      els.btnStudioToggle.classList.toggle('active', state.studioOpen);
+    });
+
+    document.querySelectorAll('#speed-chips .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#speed-chips .chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const speed = parseFloat(btn.dataset.speed);
+        els.mainVideo.playbackRate = speed;
+        document.getElementById('studio-speed-label').textContent = `${speed.toFixed(speed % 1 === 0 ? 1 : 2)}x`;
+      });
+    });
+
+    document.querySelectorAll('#subsize-chips .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#subsize-chips .chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        els.subtitleText.style.fontSize = btn.dataset.size;
+        document.getElementById('studio-subsize-label').textContent = btn.dataset.label;
+      });
+    });
+
+    document.getElementById('btn-sub-delay-minus').addEventListener('click', () => {
+      state.subtitleOffset = Math.round((state.subtitleOffset - 0.2) * 10) / 10;
+      document.getElementById('studio-subdelay-label').textContent = `${state.subtitleOffset > 0 ? '+' : ''}${state.subtitleOffset.toFixed(1)}s`;
+    });
+
+    document.getElementById('btn-sub-delay-plus').addEventListener('click', () => {
+      state.subtitleOffset = Math.round((state.subtitleOffset + 0.2) * 10) / 10;
+      document.getElementById('studio-subdelay-label').textContent = `${state.subtitleOffset > 0 ? '+' : ''}${state.subtitleOffset.toFixed(1)}s`;
+    });
+
+    document.getElementById('btn-load-sub-file').addEventListener('click', () => {
+      els.subtitleInput.click();
+    });
+
+    // 電影色彩濾鏡切換
+    document.querySelectorAll('#color-grade-chips .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#color-grade-chips .chip-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.colorGrade = btn.dataset.grade;
+        els.mainVideo.className = state.colorGrade;
+        document.getElementById('studio-grade-label').textContent = btn.dataset.label;
+      });
+    });
+
+    // 定格儲存高清劇照（套用當前色彩濾鏡）
+    document.getElementById('btn-capture-still').addEventListener('click', () => {
+      if (!els.mainVideo.videoWidth) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = els.mainVideo.videoWidth;
+      canvas.height = els.mainVideo.videoHeight;
+      const ctx = canvas.getContext('2d');
+      const computedFilter = getComputedStyle(els.mainVideo).filter;
+      if (computedFilter && computedFilter !== 'none') {
+        ctx.filter = computedFilter;
+      }
+      ctx.drawImage(els.mainVideo, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        const stamp = formatTime(els.mainVideo.currentTime).replace(/:/g, '-');
+        a.download = `${state.activeMedia?.title || 'still'}_${stamp}.png`;
+        a.click();
+        showHUD(
+          `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+          '已儲存劇照'
+        );
+      }, 'image/png');
+    });
+
+    // 音量控制
+    function updateVolumeUI() {
+      const muted = els.mainVideo.muted || els.mainVideo.volume === 0;
+      els.iconVol.style.display = muted ? 'none' : 'block';
+      els.iconMuted.style.display = muted ? 'block' : 'none';
+      els.volumeSlider.value = muted ? 0 : els.mainVideo.volume;
+    }
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      els.mainVideo.muted = !els.mainVideo.muted;
+      updateVolumeUI();
+    });
+
+    els.volumeSlider.addEventListener('input', (e) => {
+      els.mainVideo.muted = false;
+      els.mainVideo.volume = parseFloat(e.target.value);
+      updateVolumeUI();
+    });
+
+    // 字幕開關（若無字幕則開啟檔案選取器）
+    els.btnSubToggle.addEventListener('click', () => {
+      if (!state.activeMedia?.cues?.length) {
+        els.subtitleInput.click();
+        return;
+      }
+      state.subtitlesEnabled = !state.subtitlesEnabled;
+      els.btnSubToggle.classList.toggle('active', state.subtitlesEnabled);
+      showHUD(
+        `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/></svg>`,
+        state.subtitlesEnabled ? '字幕已開啟' : '字幕已隱藏'
+      );
+    });
+
+    // 環境光開關
+    els.btnAmbientToggle.addEventListener('click', () => {
+      state.ambientEnabled = !state.ambientEnabled;
+      els.btnAmbientToggle.classList.toggle('active', state.ambientEnabled);
+      els.ambientCanvas.classList.toggle('off', !state.ambientEnabled);
+      showHUD(
+        `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/></svg>`,
+        state.ambientEnabled ? '劇院環境光：開' : '劇院環境光：關'
+      );
+    });
+
+    // 鍵盤快捷鍵與滑鼠滾輪調音量
+    window.addEventListener('keydown', (e) => {
+      if (!els.theaterView.classList.contains('active')) return;
+      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+        e.preventDefault();
+      }
+      resetIdleTimer();
+
+      switch (e.code) {
+        case 'Space':
+          togglePlayPause();
+          break;
+        case 'ArrowLeft': {
+          const step = e.shiftKey ? 15 : 5;
+          els.mainVideo.currentTime = Math.max(0, els.mainVideo.currentTime - step);
+          showHUD(
+            `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>`,
+            `-${step}s`
+          );
+          break;
+        }
+        case 'ArrowRight': {
+          const step = e.shiftKey ? 15 : 5;
+          els.mainVideo.currentTime = Math.min(els.mainVideo.duration || 0, els.mainVideo.currentTime + step);
+          showHUD(
+            `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>`,
+            `+${step}s`
+          );
+          break;
+        }
+        case 'ArrowUp': {
+          els.mainVideo.muted = false;
+          els.mainVideo.volume = Math.min(1, Math.round((els.mainVideo.volume + 0.05) * 100) / 100);
+          updateVolumeUI();
+          showHUD(
+            `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`,
+            `${Math.round(els.mainVideo.volume * 100)}%`
+          );
+          break;
+        }
+        case 'ArrowDown': {
+          els.mainVideo.volume = Math.max(0, Math.round((els.mainVideo.volume - 0.05) * 100) / 100);
+          updateVolumeUI();
+          showHUD(
+            `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>`,
+            `${Math.round(els.mainVideo.volume * 100)}%`
+          );
+          break;
+        }
+        case 'KeyF':
+          toggleFullscreen();
+          break;
+        case 'KeyM':
+          els.mainVideo.muted = !els.mainVideo.muted;
+          updateVolumeUI();
+          break;
+        case 'Escape':
+          if (!document.fullscreenElement) closeTheater();
+          break;
+      }
+    });
+
+    els.theaterView.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      resetIdleTimer();
+      els.mainVideo.muted = false;
+      const delta = e.deltaY < 0 ? 0.05 : -0.05;
+      els.mainVideo.volume = Math.max(0, Math.min(1, Math.round((els.mainVideo.volume + delta) * 100) / 100));
+      updateVolumeUI();
+      showHUD(
+        `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`,
+        `${Math.round(els.mainVideo.volume * 100)}%`
+      );
+    }, { passive: false });
+
+    // ==================== 畫廊篩選與全域拖曳事件 ====================
+    document.querySelectorAll('.nav-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.filter = tab.dataset.filter;
+        renderGallery();
+      });
+    });
+
+    document.getElementById('btn-pick-files').addEventListener('click', () => els.fileInput.click());
+    document.getElementById('btn-pick-folder').addEventListener('click', () => els.folderInput.click());
+    document.getElementById('btn-add-more').addEventListener('click', () => els.fileInput.click());
+
+    document.getElementById('btn-toggle-search').addEventListener('click', () => {
+      const isOpen = els.navSearchWrap.classList.toggle('open');
+      if (isOpen) {
+        els.navSearchInput.focus();
+      } else {
+        els.navSearchInput.value = '';
+        state.searchQuery = '';
+        renderGallery();
+      }
+    });
+
+    els.navSearchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderGallery();
+    });
+
+    // 觸控螢幕手勢：左側垂直滑動調亮度、右側垂直滑動調音量、雙擊快轉/快退 10 秒
+    let lastTapTime = 0;
+    let touchGesture = null;
+
+    els.mainVideo.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      touchGesture = {
+        startX: t.clientX,
+        startY: t.clientY,
+        isLeftZone: t.clientX < window.innerWidth * 0.5,
+        startBrightness: state.videoBrightness,
+        startVolume: els.mainVideo.volume,
+        isVerticalDragging: false
+      };
+    }, { passive: true });
+
+    els.mainVideo.addEventListener('touchmove', (e) => {
+      if (!touchGesture || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - touchGesture.startX;
+      const dy = t.clientY - touchGesture.startY;
+
+      if (!touchGesture.isVerticalDragging) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.3) {
+          touchGesture.isVerticalDragging = true;
+        } else {
+          return;
+        }
+      }
+
+      e.preventDefault();
+      const deltaRatio = -dy / (window.innerHeight * 0.45);
+
+      if (touchGesture.isLeftZone) {
+        const nextBright = Math.max(0.35, Math.min(1.4, Math.round((touchGesture.startBrightness + deltaRatio) * 100) / 100));
+        state.videoBrightness = nextBright;
+        els.mainVideo.style.setProperty('--video-brightness', nextBright);
+        const pct = Math.round(((nextBright - 0.35) / 1.05) * 100);
+        showHUD(
+          `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+          `亮度 ${pct}%`
+        );
+      } else {
+        els.mainVideo.muted = false;
+        const nextVol = Math.max(0, Math.min(1, Math.round((touchGesture.startVolume + deltaRatio) * 100) / 100));
+        els.mainVideo.volume = nextVol;
+        updateVolumeUI();
+        showHUD(
+          `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`,
+          `音量 ${Math.round(nextVol * 100)}%`
+        );
+      }
+    }, { passive: false });
+
+    els.mainVideo.addEventListener('touchend', (e) => {
+      if (touchGesture?.isVerticalDragging) {
+        touchGesture = null;
+        return;
+      }
+      touchGesture = null;
+
+      const now = Date.now();
+      if (now - lastTapTime < 280 && e.changedTouches?.length) {
+        const touchX = e.changedTouches[0].clientX;
+        const isRight = touchX > window.innerWidth * 0.5;
+        const delta = isRight ? 10 : -10;
+        els.mainVideo.currentTime = Math.max(0, Math.min(els.mainVideo.duration || 0, els.mainVideo.currentTime + delta));
+        showHUD(
+          isRight
+            ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>`
+            : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>`,
+          isRight ? '+10s' : '-10s'
+        );
+      }
+      lastTapTime = now;
+    });
+
+    // 全域拖曳檔案感應
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      els.welcomeCard.classList.add('drag-over');
+      if (!els.welcomeScreen.classList.contains('hidden')) return;
+      els.globalDropOverlay.classList.add('active');
+    });
+
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        els.welcomeCard.classList.remove('drag-over');
+        els.globalDropOverlay.classList.remove('active');
+      }
+    });
+
+    window.addEventListener('dragover', (e) => e.preventDefault());
+
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      els.welcomeCard.classList.remove('drag-over');
+      els.globalDropOverlay.classList.remove('active');
+      if (e.dataTransfer?.files?.length) {
+        handleIncomingFiles(e.dataTransfer.files);
+      }
+    });
+
+    els.fileInput.addEventListener('change', (e) => handleIncomingFiles(e.target.files));
+    els.folderInput.addEventListener('change', (e) => handleIncomingFiles(e.target.files));
+    els.subtitleInput.addEventListener('change', (e) => handleIncomingFiles(e.target.files));
+  </script>
+</body>
+</html>

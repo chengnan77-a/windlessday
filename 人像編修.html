@@ -1,0 +1,2416 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 人像精修暗房 — L'Atelier de Lumière (Portrait Retouching Studio)</title>
+
+  <!-- Google Fonts: 襯線藝術字體與現代無襯線體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@300;500;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- HEIC / HEIF Decoder Library -->
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <!-- JSZip for Batch Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+            display: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'],
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            obsidian: '#0B0B0D',
+            charcoal: '#131317',
+            parchment: '#F7F5F0',
+            ivory: '#FDFBF7',
+            champagne: '#C8A97E',
+            bronze: '#9A7B4F',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 防止重新整理時主題閃爍 (與 index.html 共用 atelier_theme 記憶) -->
+  <script>
+    if (localStorage.getItem('atelier_theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+
+  <style>
+    /* 細膩美術紙張噪點紋理 */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+    .dark .paper-grain {
+      opacity: 0.045;
+    }
+
+    /* 游標追隨柔光光暈 */
+    #ambientGlow {
+      position: fixed;
+      width: 640px;
+      height: 640px;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(200, 169, 126, 0.1) 0%, rgba(200, 169, 126, 0) 70%);
+      z-index: 1;
+      transition: opacity 0.5s ease;
+    }
+    html:not(.dark) #ambientGlow {
+      background: radial-gradient(circle, rgba(154, 123, 79, 0.08) 0%, rgba(154, 123, 79, 0) 70%);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(154, 123, 79, 0.35); border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: rgba(200, 169, 126, 0.25); }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(200, 169, 126, 0.5); }
+
+    /* 藝廊暗房格紋畫布背景 (宣紙晨光 & 曜石暗夜) */
+    .bg-checkerboard {
+      background-color: #EFECE6;
+      background-image: 
+        linear-gradient(45deg, #E5E0D8 25%, transparent 25%),
+        linear-gradient(-45deg, #E5E0D8 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #E5E0D8 75%),
+        linear-gradient(-45deg, transparent 75%, #E5E0D8 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    .dark .bg-checkerboard {
+      background-color: #08080A;
+      background-image: 
+        linear-gradient(45deg, #121216 25%, transparent 25%),
+        linear-gradient(-45deg, #121216 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #121216 75%),
+        linear-gradient(-45deg, transparent 75%, #121216 75%);
+    }
+
+    /* 裁切控制點 (香檳金與古銅金質感) */
+    .crop-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background-color: #9A7B4F;
+      border: 2px solid #FDFBF7;
+      border-radius: 50%;
+      z-index: 20;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .dark .crop-handle {
+      background-color: #C8A97E;
+      border-color: #0B0B0D;
+    }
+    .handle-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+    .handle-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+    .handle-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+    .handle-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+    .handle-n { top: -6px; left: calc(50% - 6px); cursor: ns-resize; }
+    .handle-s { bottom: -6px; left: calc(50% - 6px); cursor: ns-resize; }
+    .handle-w { top: calc(50% - 6px); left: -6px; cursor: ew-resize; }
+    .handle-e { top: calc(50% - 6px); right: -6px; cursor: ew-resize; }
+
+    /* 去痘修復筆刷游標指示器 (典雅金光環) */
+    #brushCursor {
+      pointer-events: none;
+      position: fixed;
+      border: 1.5px solid #9A7B4F;
+      background-color: rgba(154, 123, 79, 0.16);
+      border-radius: 9999px;
+      transform: translate(-50%, -50%);
+      z-index: 40;
+      box-shadow: 0 0 0 1px rgba(253, 251, 247, 0.65);
+    }
+    .dark #brushCursor {
+      border-color: #C8A97E;
+      background-color: rgba(200, 169, 126, 0.16);
+      box-shadow: 0 0 0 1px rgba(11, 11, 13, 0.65);
+    }
+  </style>
+</head>
+<body class="bg-parchment dark:bg-obsidian text-stone-800 dark:text-stone-200 h-screen flex flex-col font-sans overflow-hidden select-none selection:bg-champagne/30 selection:text-champagne transition-colors duration-500 relative">
+
+  <!-- 紙張微粒肌理與游標柔光 -->
+  <div class="paper-grain"></div>
+  <div id="ambientGlow" class="hidden md:block"></div>
+
+  <!-- 去痘筆刷游標指示器 -->
+  <div id="brushCursor" class="hidden"></div>
+
+  <!-- 全螢幕拖曳匯入遮罩 -->
+  <div id="globalDropOverlay" class="hidden fixed inset-0 bg-bronze/15 dark:bg-champagne/10 backdrop-blur-sm z-50 border-2 border-dashed border-bronze dark:border-champagne flex items-center justify-center pointer-events-none">
+    <div class="bg-ivory/95 dark:bg-charcoal/95 px-10 py-8 rounded-2xl shadow-2xl border border-bronze/50 dark:border-champagne/50 text-center space-y-3">
+      <div class="w-14 h-14 mx-auto rounded-full border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian text-bronze dark:text-champagne flex items-center justify-center text-2xl">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+      </div>
+      <p class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 tracking-wider">放開以陳列人像作品</p>
+      <p class="text-xs font-light text-stone-500 dark:text-stone-400">支援 AVIF, HEIF, HEIC, JPG, PNG, WebP 等格式</p>
+    </div>
+  </div>
+
+  <!-- 頂部策展暗房導航列 (Header) -->
+  <header class="h-14 bg-ivory/90 dark:bg-charcoal/90 backdrop-blur-md border-b border-stone-300/70 dark:border-stone-800/90 flex items-center justify-between px-4 sm:px-6 z-20 shrink-0 transition-colors">
+    <!-- 左側品牌、返回首頁與 AI 狀態 -->
+    <div class="flex items-center space-x-3">
+      <a href="index.html" class="group flex items-center space-x-2 text-xs tracking-[0.18em] uppercase text-stone-500 dark:text-stone-400 hover:text-bronze dark:hover:text-champagne transition-colors" title="返回光影策展工坊首頁">
+        <i class="fa-solid fa-arrow-left text-[10px] transition-transform group-hover:-translate-x-1"></i>
+        <span class="font-display text-sm tracking-[0.18em] hidden sm:inline">L'ATELIER</span>
+      </a>
+      <span class="text-stone-300 dark:text-stone-700 hidden sm:inline">/</span>
+      <div class="flex items-baseline space-x-2">
+        <span class="font-display italic text-base sm:text-lg text-bronze dark:text-champagne">Portrait</span>
+        <h1 class="font-serif text-sm sm:text-base font-medium tracking-wider text-stone-900 dark:text-stone-100">AI 人像精修</h1>
+      </div>
+      <span id="aiStatusBadge" class="hidden md:inline-flex items-center text-[10px] px-2.5 py-0.5 rounded-full border border-bronze/40 dark:border-champagne/40 bg-bronze/10 dark:bg-champagne/10 text-bronze dark:text-champagne font-medium tracking-wider">
+        <i class="fa-solid fa-circle-notch fa-spin mr-1.5 text-[9px]"></i>AI 視覺引擎待命
+      </span>
+    </div>
+
+    <!-- 中央歷史操作、批次同步與幻燈片 -->
+    <div class="flex items-center space-x-1.5 sm:space-x-2">
+      <button id="undoBtn" disabled title="復原 (Ctrl+Z)" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-stone-200/70 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 disabled:opacity-30 disabled:pointer-events-none transition">
+        <i class="fa-solid fa-rotate-left text-xs"></i>
+      </button>
+      <button id="redoBtn" disabled title="重做 (Ctrl+Y)" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-stone-200/70 dark:hover:bg-stone-800 text-stone-600 dark:text-stone-300 disabled:opacity-30 disabled:pointer-events-none transition">
+        <i class="fa-solid fa-rotate-right text-xs"></i>
+      </button>
+      <div class="h-4 w-[1px] bg-stone-300 dark:bg-stone-700 mx-1"></div>
+      <button id="syncAllBtn" title="將目前精修與調色參數套用至全部作品" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full border border-bronze/60 dark:border-champagne/60 bg-bronze/10 dark:bg-champagne/10 hover:bg-bronze/20 dark:hover:bg-champagne/20 text-bronze dark:text-champagne text-xs font-medium tracking-wider transition">
+        <i class="fa-solid fa-copy text-[10px]"></i>
+        <span class="hidden lg:inline">套用至全部</span>
+      </button>
+      <button id="slideshowBtn" title="策展幻燈片播放" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-parchment/80 dark:bg-obsidian/80 hover:border-bronze dark:hover:border-champagne text-stone-700 dark:text-stone-200 text-xs tracking-wider transition">
+        <i class="fa-solid fa-play text-[10px] text-bronze dark:text-champagne"></i>
+        <span class="hidden xl:inline">幻燈片</span>
+      </button>
+    </div>
+
+    <!-- 右側主題切換、載入與匯出 -->
+    <div class="flex items-center space-x-2">
+      <button id="themeToggleBtn" title="切換曜石暗夜 / 宣紙晨光" class="flex items-center space-x-1.5 px-2.5 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-parchment/80 dark:bg-obsidian/80 hover:border-bronze dark:hover:border-champagne text-xs text-stone-600 dark:text-stone-300 transition">
+        <i class="fa-solid fa-sun text-champagne hidden dark:inline text-xs"></i>
+        <i class="fa-solid fa-moon text-bronze inline dark:hidden text-xs"></i>
+        <span class="hidden xl:inline text-[11px] dark:inline hidden">晨光</span>
+        <span class="hidden xl:inline text-[11px] dark:hidden inline">暗夜</span>
+      </button>
+
+      <label class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full border border-stone-300/90 dark:border-stone-700 bg-parchment dark:bg-obsidian hover:border-bronze dark:hover:border-champagne text-stone-700 dark:text-stone-200 text-xs font-medium tracking-wider cursor-pointer transition">
+        <i class="fa-solid fa-plus text-[11px] text-bronze dark:text-champagne"></i>
+        <span>載入作品</span>
+        <input type="file" id="fileInput" accept="image/*,.heic,.heif,.avif" class="hidden" multiple />
+      </label>
+
+      <button id="exportBtn" class="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full border border-bronze dark:border-champagne bg-bronze dark:bg-champagne text-ivory dark:text-obsidian text-xs font-medium tracking-wider hover:opacity-90 transition shadow-sm">
+        <i class="fa-solid fa-download text-[11px]"></i>
+        <span>匯出作品</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Loading Toast Overlay -->
+  <div id="loadingToast" class="hidden fixed top-16 right-4 bg-ivory/95 dark:bg-charcoal/95 text-stone-800 dark:text-stone-100 px-4 py-2.5 rounded-full shadow-xl z-50 flex items-center space-x-3 backdrop-blur-md border border-bronze/50 dark:border-champagne/50">
+    <i class="fa-solid fa-spinner fa-spin text-xs text-bronze dark:text-champagne"></i>
+    <span id="loadingToastText" class="text-xs tracking-wider font-medium">正在處理影像...</span>
+  </div>
+
+  <!-- Custom Alert Toast -->
+  <div id="alertToast" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 bg-ivory/95 dark:bg-charcoal/95 text-stone-800 dark:text-stone-100 px-5 py-3 rounded-2xl shadow-2xl z-50 flex items-center space-x-3 border border-bronze/50 dark:border-champagne/50 max-w-md backdrop-blur-md">
+    <i id="alertIcon" class="fa-solid fa-circle-info text-bronze dark:text-champagne text-base"></i>
+    <span id="alertMsg" class="text-xs leading-relaxed"></span>
+    <button onclick="document.getElementById('alertToast').classList.add('hidden')" class="text-stone-400 hover:text-stone-700 dark:hover:text-white ml-2">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- 主工作區 (Main Content Layout) -->
+  <div class="flex-1 flex flex-col md:flex-row overflow-hidden relative z-10">
+
+    <!-- 左側藝廊人像作品目錄側邊欄 (Gallery Sidebar) -->
+    <aside class="w-full md:w-64 lg:w-72 h-36 md:h-auto bg-ivory/85 dark:bg-charcoal/85 backdrop-blur-md border-b md:border-b-0 md:border-r border-stone-300/70 dark:border-stone-800/90 flex flex-col shrink-0 transition-colors">
+      <div class="p-3 border-b border-stone-200/80 dark:border-stone-800/80 space-y-2.5">
+        <div class="flex items-baseline justify-between px-0.5">
+          <div class="flex items-baseline space-x-2">
+            <span class="font-display italic text-base text-bronze dark:text-champagne">Portraits</span>
+            <span class="font-serif text-xs font-medium text-stone-800 dark:text-stone-200 tracking-wider">人像作品集</span>
+          </div>
+          <button id="batchExportZipBtn" class="text-[11px] text-bronze dark:text-champagne hover:underline font-medium tracking-wider flex items-center gap-1">
+            <i class="fa-solid fa-file-zipper text-[10px]"></i>
+            <span>全部打包 ZIP</span>
+          </button>
+        </div>
+
+        <div class="flex items-center space-x-2">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-stone-400 text-[11px]"></i>
+            <input type="text" id="searchBox" placeholder="檢索作品名稱..." class="w-full bg-parchment/80 dark:bg-obsidian/80 border border-stone-300/80 dark:border-stone-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-bronze dark:focus:border-champagne placeholder-stone-400 dark:placeholder-stone-600 transition-colors">
+          </div>
+          <span id="photoCount" class="text-[11px] font-mono text-bronze dark:text-champagne shrink-0">0 幅</span>
+        </div>
+      </div>
+
+      <!-- 縮圖網格區 -->
+      <div id="galleryGrid" class="flex-1 overflow-x-auto md:overflow-x-hidden overflow-y-hidden md:overflow-y-auto p-3 flex md:grid md:grid-cols-2 gap-2.5 content-start">
+        <!-- 動態生成縮圖卡片 -->
+      </div>
+    </aside>
+
+    <!-- 中央暗房檢視畫布 (Center Workspace Viewport) -->
+    <main id="viewport" class="flex-1 relative bg-checkerboard flex items-center justify-center overflow-hidden">
+      <!-- 主影像畫布 -->
+      <div id="canvasContainer" class="relative cursor-grab active:cursor-grabbing transform-gpu origin-center">
+        <canvas id="mainCanvas" class="shadow-2xl rounded-sm block ring-1 ring-black/10 dark:ring-white/10"></canvas>
+        <!-- AI 五官網格偵測疊層 -->
+        <canvas id="meshOverlayCanvas" class="hidden absolute inset-0 pointer-events-none"></canvas>
+        
+        <!-- 互動式裁切框 -->
+        <div id="cropOverlay" class="hidden absolute border-2 border-dashed border-bronze dark:border-champagne bg-bronze/15 dark:bg-champagne/15 pointer-events-auto">
+          <div class="crop-handle handle-nw" data-handle="nw"></div>
+          <div class="crop-handle handle-ne" data-handle="ne"></div>
+          <div class="crop-handle handle-sw" data-handle="sw"></div>
+          <div class="crop-handle handle-se" data-handle="se"></div>
+          <div class="crop-handle handle-n" data-handle="n"></div>
+          <div class="crop-handle handle-s" data-handle="s"></div>
+          <div class="crop-handle handle-w" data-handle="w"></div>
+          <div class="crop-handle handle-e" data-handle="e"></div>
+        </div>
+      </div>
+
+      <!-- 左上角解析度、人臉偵測與網格切換 -->
+      <div class="absolute top-4 left-4 flex flex-wrap items-center gap-2">
+        <div id="imageDimensions" class="bg-ivory/85 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/80 dark:border-stone-800 px-3 py-1 rounded-full text-[11px] font-mono text-stone-700 dark:text-stone-300 shadow-sm">
+          尺寸: - × - px
+        </div>
+        <div id="faceCountBadge" class="bg-ivory/85 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/80 dark:border-stone-800 px-3 py-1 rounded-full text-[11px] text-stone-700 dark:text-stone-300 shadow-sm flex items-center space-x-1.5">
+          <i class="fa-solid fa-face-smile text-bronze dark:text-champagne"></i>
+          <span id="faceCountText">偵測人臉中...</span>
+        </div>
+        <button id="toggleMeshBtn" title="顯示/隱藏 AI 五官關鍵點網格" class="bg-ivory/85 dark:bg-charcoal/85 hover:border-bronze dark:hover:border-champagne backdrop-blur-md border border-stone-300/80 dark:border-stone-800 px-3 py-1 rounded-full text-[11px] text-stone-700 dark:text-stone-300 shadow-sm transition flex items-center space-x-1">
+          <i class="fa-solid fa-circle-nodes text-bronze dark:text-champagne"></i>
+          <span>五官網格</span>
+        </button>
+      </div>
+
+      <!-- 原圖對比提示徽章 (Before / After) -->
+      <div id="beforeAfterBadge" class="hidden absolute top-4 right-4 bg-bronze dark:bg-champagne text-ivory dark:text-obsidian font-serif font-medium px-3.5 py-1 rounded-full text-xs tracking-wider shadow-lg">
+        檢視原始底片 (Before)
+      </div>
+
+      <!-- 底部懸浮檢視控制列 -->
+      <div class="absolute bottom-5 left-1/2 -translate-x-1/2 bg-ivory/90 dark:bg-charcoal/90 backdrop-blur-md border border-stone-300/80 dark:border-stone-700/80 px-4 py-2 rounded-full flex items-center space-x-3 shadow-xl text-stone-700 dark:text-stone-200">
+        <button id="zoomOutBtn" title="縮小檢視" class="hover:text-bronze dark:hover:text-champagne transition"><i class="fa-solid fa-minus text-xs"></i></button>
+        <span id="zoomPercent" class="text-xs font-mono w-11 text-center font-medium text-bronze dark:text-champagne">100%</span>
+        <button id="zoomInBtn" title="放大檢視" class="hover:text-bronze dark:hover:text-champagne transition"><i class="fa-solid fa-plus text-xs"></i></button>
+        <div class="h-3.5 w-[1px] bg-stone-300 dark:bg-stone-700"></div>
+        <button id="fitViewBtn" title="適合螢幕比例" class="hover:text-bronze dark:hover:text-champagne transition text-xs flex items-center space-x-1">
+          <i class="fa-solid fa-expand text-[11px]"></i>
+          <span class="hidden sm:inline">適合</span>
+        </button>
+        <button id="resetViewBtn" title="100% 原始像素比例" class="hover:text-bronze dark:hover:text-champagne transition text-xs flex items-center space-x-1">
+          <i class="fa-solid fa-arrows-rotate text-[11px]"></i>
+          <span class="hidden sm:inline">1:1</span>
+        </button>
+        <div class="h-3.5 w-[1px] bg-stone-300 dark:bg-stone-700"></div>
+        <button id="compareBtn" title="按住或按住空白鍵檢視原圖" class="hover:text-bronze dark:hover:text-champagne transition text-xs flex items-center space-x-1.5 font-medium">
+          <i class="fa-solid fa-eye text-[11px]"></i>
+          <span>原圖對比</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- 右側 AI 人像精修與光影工具欄 (Right Sidebar) -->
+    <aside class="w-full md:w-80 lg:w-[350px] h-72 md:h-auto bg-ivory/85 dark:bg-charcoal/85 backdrop-blur-md border-t md:border-t-0 md:border-l border-stone-300/70 dark:border-stone-800/90 flex flex-col shrink-0 transition-colors">
+      
+      <!-- 頂部三模式分頁切換器 -->
+      <div class="grid grid-cols-3 border-b border-stone-200/80 dark:border-stone-800/80 bg-parchment/90 dark:bg-obsidian/70 p-1.5 gap-1.5 shrink-0">
+        <button data-tab="portrait" class="tab-btn active py-2 px-2 rounded-xl text-xs font-serif font-medium tracking-wider flex items-center justify-center space-x-1.5 bg-ivory dark:bg-charcoal text-bronze dark:text-champagne border border-bronze/40 dark:border-champagne/40 shadow-sm transition">
+          <i class="fa-solid fa-sparkles text-[11px]"></i>
+          <span>人像美肌</span>
+        </button>
+        <button data-tab="reshape" class="tab-btn py-2 px-2 rounded-xl text-xs font-serif font-medium tracking-wider flex items-center justify-center space-x-1.5 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 border border-transparent transition">
+          <i class="fa-solid fa-face-grin-stars text-[11px]"></i>
+          <span>五官臉型</span>
+        </button>
+        <button data-tab="tone" class="tab-btn py-2 px-2 rounded-xl text-xs font-serif font-medium tracking-wider flex items-center justify-center space-x-1.5 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 border border-transparent transition">
+          <i class="fa-solid fa-sliders text-[11px]"></i>
+          <span>光影裁切</span>
+        </button>
+      </div>
+
+      <!-- 分頁內容捲動區 -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: 人像美肌與背景虛化 (Portrait Retouch) -->
+        <!-- ========================================== -->
+        <div id="tab-portrait" class="tab-panel space-y-5">
+          
+          <!-- I. 一鍵人像精修預設 (Presets) -->
+          <div class="space-y-2.5">
+            <div class="flex items-baseline justify-between">
+              <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+                <span class="font-display italic text-sm text-bronze dark:text-champagne">I.</span>
+                <span class="font-serif font-medium">一鍵策展人像預設</span>
+              </h3>
+              <button id="resetAllBtn" class="text-[11px] text-stone-500 hover:text-rose-600 dark:text-stone-400 dark:hover:text-rose-400 tracking-wider transition">全部重置</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-preset="natural" class="preset-btn py-2 px-2 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/80 dark:bg-obsidian/75 hover:border-bronze dark:hover:border-champagne text-xs font-serif text-stone-700 dark:text-stone-200 transition text-center">
+                ✨ 自然通透
+              </button>
+              <button data-preset="korean" class="preset-btn py-2 px-2 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/80 dark:bg-obsidian/75 hover:border-bronze dark:hover:border-champagne text-xs font-serif text-stone-700 dark:text-stone-200 transition text-center">
+                🌸 韓系水光
+              </button>
+              <button data-preset="backlight" class="preset-btn py-2 px-2 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/80 dark:bg-obsidian/75 hover:border-bronze dark:hover:border-champagne text-xs font-serif text-stone-700 dark:text-stone-200 transition text-center">
+                ☀️ 逆光補光
+              </button>
+              <button data-preset="japanese" class="preset-btn py-2 px-2 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/80 dark:bg-obsidian/75 hover:border-bronze dark:hover:border-champagne text-xs font-serif text-stone-700 dark:text-stone-200 transition text-center">
+                🍃 日系清新
+              </button>
+              <button data-preset="bokeh" class="preset-btn py-2 px-2 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/80 dark:bg-obsidian/75 hover:border-bronze dark:hover:border-champagne text-xs font-serif text-stone-700 dark:text-stone-200 transition text-center">
+                📷 奶油散景
+              </button>
+              <button data-preset="none" class="preset-btn py-2 px-2 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/50 dark:bg-obsidian/50 hover:border-stone-400 dark:hover:border-stone-600 text-xs font-serif text-stone-500 dark:text-stone-400 transition text-center">
+                還原預設
+              </button>
+            </div>
+          </div>
+
+          <!-- II. 互動式去痘／瑕疵修復筆刷 -->
+          <div class="p-3.5 rounded-2xl bg-parchment/85 dark:bg-obsidian/75 border border-bronze/40 dark:border-champagne/35 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-serif font-medium text-bronze dark:text-champagne flex items-center space-x-1.5 tracking-wider">
+                <i class="fa-solid fa-eraser text-[11px]"></i>
+                <span>局部去痘 / 瑕疵修復筆刷</span>
+              </span>
+              <button id="spotHealToggleBtn" class="px-3 py-1 rounded-full bg-ivory dark:bg-charcoal border border-bronze/60 dark:border-champagne/60 text-bronze dark:text-champagne text-xs font-medium tracking-wider shadow-sm transition">
+                開啟筆刷
+              </button>
+            </div>
+            <div class="flex items-center space-x-3 text-xs">
+              <span class="font-light text-stone-600 dark:text-stone-400 shrink-0">筆刷直徑</span>
+              <input type="range" id="brushSizeInput" min="8" max="80" value="24" class="flex-1 accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+              <span id="brushSizeVal" class="font-mono text-bronze dark:text-champagne w-9 text-right">24px</span>
+            </div>
+            <p class="text-[11px] font-light text-stone-500 dark:text-stone-400 leading-relaxed">開啟後直接點擊臉部痘痘或斑點即可無痕融合，支援 Ctrl+Z 復原。</p>
+          </div>
+
+          <!-- III. 皮膚質感與臉部補光 -->
+          <div class="space-y-3.5 pt-3 border-t border-stone-200/80 dark:border-stone-800/80">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">II.</span>
+              <span class="font-serif font-medium">質感磨皮與膚色管理</span>
+            </h3>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">質感磨皮 (保留毛孔細節)</span>
+                <span id="skinSmoothVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="skinSmoothInput" min="0" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">AI 臉部智能補光</span>
+                <span id="faceLightVal" class="text-amber-600 dark:text-amber-400 font-mono">0</span>
+              </div>
+              <input type="range" id="faceLightInput" min="0" max="100" value="0" class="w-full accent-amber-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">膚色白皙提亮</span>
+                <span id="skinWhitenVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="skinWhitenInput" min="0" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">自然紅潤氣色</span>
+                <span id="skinRosyVal" class="text-rose-500 dark:text-rose-400 font-mono">0</span>
+              </div>
+              <input type="range" id="skinRosyInput" min="-50" max="100" value="0" class="w-full accent-rose-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">臉部去油光 (抑制高光)</span>
+                <span id="deShineVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="deShineInput" min="0" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">智能線條銳化 (避開皮膚紋理)</span>
+                <span id="lineSharpenVal" class="text-sky-600 dark:text-sky-400 font-mono">0</span>
+              </div>
+              <input type="range" id="lineSharpenInput" min="0" max="100" value="0" class="w-full accent-sky-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+          </div>
+
+          <!-- IV. AI 背景虛化 -->
+          <div class="space-y-3 pt-3 border-t border-stone-200/80 dark:border-stone-800/80 pb-3">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-bronze dark:text-champagne">
+              <span class="font-display italic text-sm">III.</span>
+              <span class="font-serif font-medium">AI 人像景深與背景虛化</span>
+            </h3>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">大光圈背景虛化 (Bokeh)</span>
+                <span id="bgBokehVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="bgBokehInput" min="0" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: AI 五官精修與臉型微調 (Face Reshape) -->
+        <!-- ========================================== -->
+        <div id="tab-reshape" class="tab-panel hidden space-y-5">
+          
+          <!-- I. 五官光澤與美妝 -->
+          <div class="space-y-3.5">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-bronze dark:text-champagne">
+              <span class="font-display italic text-sm">I.</span>
+              <span class="font-serif font-medium">AI 五官美化 (自動識別眼唇齒)</span>
+            </h3>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">亮眼 / 眼神光增強</span>
+                <span id="eyeBrightenVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="eyeBrightenInput" min="0" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">牙齒美白去黃</span>
+                <span id="teethWhitenVal" class="text-sky-600 dark:text-sky-400 font-mono">0</span>
+              </div>
+              <input type="range" id="teethWhitenInput" min="0" max="100" value="0" class="w-full accent-sky-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">自然紅潤唇彩</span>
+                <span id="lipTintVal" class="text-rose-500 dark:text-rose-400 font-mono">0</span>
+              </div>
+              <input type="range" id="lipTintInput" min="0" max="100" value="0" class="w-full accent-rose-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+          </div>
+
+          <!-- II. 臉型與五官輪廓微調 (Liquify Mesh Warp) -->
+          <div class="space-y-3.5 pt-3 border-t border-stone-200/80 dark:border-stone-800/80 pb-3">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-bronze dark:text-champagne">
+              <span class="font-display italic text-sm">II.</span>
+              <span class="font-serif font-medium">AI 臉型與五官輪廓微調</span>
+            </h3>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">瘦臉 (臉頰輪廓收緊)</span>
+                <span id="slimFaceVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="slimFaceInput" min="-50" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">大眼 (雙眼自然放大)</span>
+                <span id="enlargeEyesVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="enlargeEyesInput" min="-50" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">瘦鼻 (鼻翼精緻內收)</span>
+                <span id="slimNoseVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="slimNoseInput" min="-50" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">微笑唇角 (嘴角上揚)</span>
+                <span id="smileLiftVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="smileLiftInput" min="-50" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="font-light text-stone-700 dark:text-stone-300">下巴比例微調</span>
+                <span id="chinAdjustVal" class="text-bronze dark:text-champagne font-mono">0</span>
+              </div>
+              <input type="range" id="chinAdjustInput" min="-100" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: 基礎光影調色與幾何裁切 (Tone & Crop) -->
+        <!-- ========================================== -->
+        <div id="tab-tone" class="tab-panel hidden space-y-5">
+          
+          <!-- I. 幾何與裁切 -->
+          <div class="space-y-2.5">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">I.</span>
+              <span class="font-serif font-medium">幾何構圖與裁切</span>
+            </h3>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="cropToggleBtn" class="flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl border border-stone-300/80 dark:border-stone-700/80 bg-parchment/80 dark:bg-obsidian/80 hover:border-bronze dark:hover:border-champagne text-stone-700 dark:text-stone-200 text-xs font-medium transition">
+                <i class="fa-solid fa-crop text-[11px]"></i>
+                <span>開啟裁切</span>
+              </button>
+              <button id="applyCropBtn" class="hidden flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl border border-bronze dark:border-champagne bg-bronze dark:bg-champagne text-ivory dark:text-obsidian text-xs font-medium transition shadow-sm">
+                <i class="fa-solid fa-check text-[11px]"></i>
+                <span>套用裁切</span>
+              </button>
+              <button id="rotateBtn" class="flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl border border-stone-300/80 dark:border-stone-700/80 bg-parchment/80 dark:bg-obsidian/80 hover:border-bronze dark:hover:border-champagne text-stone-700 dark:text-stone-200 text-xs font-medium transition">
+                <i class="fa-solid fa-rotate-right text-[11px]"></i>
+                <span>旋轉 90°</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- II. 調整解析度 -->
+          <div class="space-y-2.5 pt-3 border-t border-stone-200/80 dark:border-stone-800/80">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">II.</span>
+              <span class="font-serif font-medium">畫幅解析度 (Resize)</span>
+            </h3>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="block text-[11px] font-light text-stone-500 dark:text-stone-400 mb-1">寬度 (px)</label>
+                <input type="number" id="resizeWidth" min="1" class="w-full bg-parchment/80 dark:bg-obsidian/80 border border-stone-300/80 dark:border-stone-800 rounded-xl px-2.5 py-1.5 font-mono text-stone-800 dark:text-stone-200 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+              </div>
+              <div>
+                <label class="block text-[11px] font-light text-stone-500 dark:text-stone-400 mb-1">高度 (px)</label>
+                <input type="number" id="resizeHeight" min="1" class="w-full bg-parchment/80 dark:bg-obsidian/80 border border-stone-300/80 dark:border-stone-800 rounded-xl px-2.5 py-1.5 font-mono text-stone-800 dark:text-stone-200 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1">
+              <label class="flex items-center space-x-1.5 text-stone-600 dark:text-stone-400 cursor-pointer">
+                <input type="checkbox" id="aspectRatioLock" checked class="rounded border-stone-300 dark:border-stone-700 accent-bronze dark:accent-champagne focus:ring-0">
+                <span>鎖定長寬比</span>
+              </label>
+              <button id="applyResizeBtn" class="px-3 py-1.5 rounded-xl border border-bronze/70 dark:border-champagne/70 bg-bronze/15 dark:bg-champagne/15 hover:bg-bronze/25 dark:hover:bg-champagne/25 text-bronze dark:text-champagne font-medium transition">
+                套用尺寸
+              </button>
+            </div>
+          </div>
+
+          <!-- III. 光影與色彩微調 -->
+          <div class="space-y-3 pt-3 border-t border-stone-200/80 dark:border-stone-800/80 pb-3">
+            <h3 class="flex items-baseline gap-1.5 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">III.</span>
+              <span class="font-serif font-medium">光影與色調平衡</span>
+            </h3>
+            
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">亮度 (Brightness)</span><span id="brightnessVal" class="font-mono text-bronze dark:text-champagne">0</span></div>
+              <input type="range" id="brightnessInput" min="-100" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">對比 (Contrast)</span><span id="contrastVal" class="font-mono text-bronze dark:text-champagne">0</span></div>
+              <input type="range" id="contrastInput" min="-100" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">飽和度 (Saturation)</span><span id="saturationVal" class="font-mono text-bronze dark:text-champagne">0</span></div>
+              <input type="range" id="saturationInput" min="-100" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">色溫 (暖/冷)</span><span id="temperatureVal" class="font-mono text-amber-600 dark:text-amber-400">0</span></div>
+              <input type="range" id="temperatureInput" min="-100" max="100" value="0" class="w-full accent-amber-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">色調 (綠/洋紅)</span><span id="tintVal" class="font-mono text-emerald-600 dark:text-emerald-400">0</span></div>
+              <input type="range" id="tintInput" min="-100" max="100" value="0" class="w-full accent-emerald-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">高光 (Highlights)</span><span id="highlightsVal" class="font-mono text-bronze dark:text-champagne">0</span></div>
+              <input type="range" id="highlightsInput" min="-100" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">陰影 (Shadows)</span><span id="shadowsVal" class="font-mono text-bronze dark:text-champagne">0</span></div>
+              <input type="range" id="shadowsInput" min="-100" max="100" value="0" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span class="font-light text-stone-700 dark:text-stone-300">天空藍增強 (Sky Blue)</span><span id="skyBlueVal" class="font-mono text-sky-600 dark:text-sky-400">0</span></div>
+              <input type="range" id="skyBlueInput" min="-100" max="100" value="0" class="w-full accent-sky-500 h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal: 策展輸出對話框 (Export Dialog) -->
+  <div id="exportModal" class="hidden fixed inset-0 bg-obsidian/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-ivory dark:bg-charcoal border border-stone-300/80 dark:border-stone-800 rounded-2xl p-6 w-full max-w-md space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-stone-200/80 dark:border-stone-800 pb-3.5">
+        <div id="exportModalTitle" class="flex items-baseline space-x-2">
+          <span class="font-display italic text-lg text-bronze dark:text-champagne">Export</span>
+          <h3 class="font-serif text-base font-medium text-stone-900 dark:text-stone-100 tracking-wider">匯出人像作品 / 另存新檔</h3>
+        </div>
+        <button id="closeExportModal" class="text-stone-400 hover:text-stone-700 dark:hover:text-white transition"><i class="fa-solid fa-xmark text-base"></i></button>
+      </div>
+
+      <div class="space-y-4">
+        <div id="singleFileNameGroup">
+          <label class="block text-xs font-serif font-medium text-stone-700 dark:text-stone-300 mb-1.5 tracking-wider">輸出檔案名稱</label>
+          <input type="text" id="exportFileName" value="portrait_retouched" class="w-full bg-parchment/80 dark:bg-obsidian/80 border border-stone-300/80 dark:border-stone-800 rounded-xl px-3.5 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+        </div>
+
+        <div>
+          <label class="block text-xs font-serif font-medium text-stone-700 dark:text-stone-300 mb-1.5 tracking-wider">目標影像格式</label>
+          <select id="exportFormat" class="w-full bg-parchment/80 dark:bg-obsidian/80 border border-stone-300/80 dark:border-stone-800 rounded-xl px-3.5 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+            <option value="image/avif" selected>AVIF (.avif) — 次世代極致高壓縮率</option>
+            <option value="image/webp">WebP (.webp) — 網頁輕量高畫質</option>
+            <option value="image/jpeg">JPEG (.jpg) — 最高通用相容性</option>
+            <option value="image/png">PNG (.png) — 無損透明通道</option>
+            <option value="image/bmp">BMP (.bmp) — 無壓縮原始點陣圖</option>
+          </select>
+          <p id="formatDescText" class="mt-1.5 text-[11px] font-light text-stone-500 dark:text-stone-400">適合追求最小檔案體積與高色彩深度的現代裝置。</p>
+        </div>
+
+        <div id="qualityGroup">
+          <div class="flex justify-between text-xs text-stone-600 dark:text-stone-400 mb-1.5">
+            <span>影像壓縮品質 (有損格式適用)</span>
+            <span id="exportQualityVal" class="font-mono px-2 py-0.5 rounded-full border border-bronze/40 dark:border-champagne/40 text-bronze dark:text-champagne">88%</span>
+          </div>
+          <input type="range" id="exportQuality" min="10" max="100" value="88" class="w-full accent-bronze dark:accent-champagne h-1 bg-stone-300 dark:bg-stone-800 rounded-lg cursor-pointer">
+        </div>
+      </div>
+
+      <div class="flex space-x-3 pt-2">
+        <button id="cancelExportBtn" class="flex-1 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-parchment dark:bg-obsidian hover:border-bronze dark:hover:border-champagne text-xs font-medium tracking-wider text-stone-700 dark:text-stone-300 transition">取消</button>
+        <button id="confirmExportBtn" class="flex-1 py-2.5 rounded-xl border border-bronze dark:border-champagne bg-bronze dark:bg-champagne text-ivory dark:text-obsidian text-xs font-medium tracking-wider hover:opacity-90 transition shadow-md">確認下載</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 全螢幕策展幻燈片 (Fullscreen Slideshow) -->
+  <div id="slideshowModal" class="hidden fixed inset-0 bg-obsidian z-50 flex flex-col justify-between items-center select-none">
+    <div class="w-full px-6 py-4 flex justify-between items-center bg-gradient-to-b from-black/80 to-transparent z-10">
+      <div class="flex items-baseline space-x-3">
+        <span class="font-display italic text-lg text-champagne">Exhibition</span>
+        <span id="slideshowTitle" class="font-serif text-sm text-stone-200 tracking-wider">策展幻燈片播放</span>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button id="toggleFullscreenBtn" class="text-stone-300 hover:text-champagne transition p-1" title="切換全螢幕"><i class="fa-solid fa-expand text-base"></i></button>
+        <button id="closeSlideshowBtn" class="text-stone-300 hover:text-rose-400 transition p-1" title="退出 (Esc)"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+    </div>
+    <div class="relative flex-1 w-full flex items-center justify-center overflow-hidden px-8 py-4">
+      <img id="slideshowImage" class="max-w-full max-h-full object-contain transition-opacity duration-300 shadow-2xl ring-1 ring-white/10" src="" alt="Slideshow">
+    </div>
+    <div class="w-full p-6 flex justify-center items-center space-x-6 bg-gradient-to-t from-black/80 to-transparent z-10">
+      <button id="prevSlideBtn" class="w-11 h-11 rounded-full border border-stone-700 bg-charcoal/80 hover:border-champagne text-stone-200 hover:text-champagne flex items-center justify-center transition shadow"><i class="fa-solid fa-chevron-left text-sm"></i></button>
+      <button id="playPauseSlideBtn" class="w-14 h-14 rounded-full border border-champagne bg-champagne text-obsidian flex items-center justify-center hover:opacity-90 transition shadow-lg"><i id="playPauseIcon" class="fa-solid fa-pause text-lg"></i></button>
+      <button id="nextSlideBtn" class="w-11 h-11 rounded-full border border-stone-700 bg-charcoal/80 hover:border-champagne text-stone-200 hover:text-champagne flex items-center justify-center transition shadow"><i class="fa-solid fa-chevron-right text-sm"></i></button>
+    </div>
+  </div>
+
+  <!-- 核心模組化腳本 (含 MediaPipe 本地端 AI 視覺模型 + AVIF WASM) -->
+  <script type="module">
+    import { FaceLandmarker, ImageSegmenter, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+
+    // 動態載入 AVIF WASM 編解碼器備援
+    let avifCodec = null;
+    async function getAvifCodec() {
+      if (!avifCodec) avifCodec = await import('https://esm.sh/@jsquash/avif@1.3.0');
+      return avifCodec;
+    }
+
+    // 游標跟隨柔光效果
+    const ambientGlow = document.getElementById('ambientGlow');
+    window.addEventListener('mousemove', (e) => {
+      if (ambientGlow) {
+        ambientGlow.style.left = `${e.clientX}px`;
+        ambientGlow.style.top = `${e.clientY}px`;
+      }
+    });
+
+    // ==========================================
+    // 1. 本地端 AI 視覺引擎 (MediaPipe FaceLandmarker + SelfieSegmenter)
+    // ==========================================
+    const AIEngine = {
+      faceLandmarker: null,
+      imageSegmenter: null,
+      isReady: false,
+
+      async init() {
+        const badge = document.getElementById('aiStatusBadge');
+        try {
+          const vision = await FilesetResolver.forVisionTasks(
+            'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+          );
+
+          // 暫時過濾 TensorFlow Lite WASM 初始化時透過 stderr 輸出的無害 INFO 訊息
+          const origConsoleError = console.error;
+          console.error = (...args) => {
+            if (typeof args[0] === 'string' && args[0].includes('Created TensorFlow Lite XNNPACK delegate')) {
+              return;
+            }
+            origConsoleError.apply(console, args);
+          };
+
+          let faceModel, segModel;
+          try {
+            // 並行載入 478 點五官關鍵點模型與人像背景分割模型 (完全本地端執行，無需 API Key)
+            [faceModel, segModel] = await Promise.all([
+              FaceLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                  modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+                  delegate: 'CPU'
+                },
+                runningMode: 'IMAGE',
+                numFaces: 5
+              }),
+              ImageSegmenter.createFromOptions(vision, {
+                baseOptions: {
+                  modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+                  delegate: 'CPU'
+                },
+                runningMode: 'IMAGE',
+                outputCategoryMask: false,
+                outputConfidenceMasks: true
+              })
+            ]);
+          } finally {
+            console.error = origConsoleError;
+          }
+
+          this.faceLandmarker = faceModel;
+          this.imageSegmenter = segModel;
+          this.isReady = true;
+
+          badge.className = 'hidden md:inline-flex items-center text-[10px] px-2.5 py-0.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium tracking-wider';
+          badge.innerHTML = '<i class="fa-solid fa-check-circle mr-1.5 text-[9px]"></i>AI 視覺已就緒';
+
+          if (Store.baseSource) await analyzeCurrentPhotoAI();
+        } catch (err) {
+          console.warn('AI 模型載入失敗，將自動降級為純色彩演算法模式:', err);
+          badge.className = 'hidden md:inline-flex items-center text-[10px] px-2.5 py-0.5 rounded-full border border-stone-400/40 bg-stone-200/60 dark:bg-stone-800/60 text-stone-600 dark:text-stone-400 font-medium tracking-wider';
+          badge.innerHTML = '<i class="fa-solid fa-bolt mr-1.5 text-[9px]"></i>標準演算模式';
+        }
+      },
+
+      async analyzeImage(sourceCanvasOrImg) {
+        if (!this.isReady) return { faces: [], personMask: null };
+
+        const w = sourceCanvasOrImg.naturalWidth || sourceCanvasOrImg.width;
+        const h = sourceCanvasOrImg.naturalHeight || sourceCanvasOrImg.height;
+        const maxDim = 800;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const analyzeCanvas = document.createElement('canvas');
+        analyzeCanvas.width = Math.round(w * scale);
+        analyzeCanvas.height = Math.round(h * scale);
+        analyzeCanvas.getContext('2d').drawImage(sourceCanvasOrImg, 0, 0, analyzeCanvas.width, analyzeCanvas.height);
+
+        let faces = [];
+        let personMaskCanvas = null;
+
+        try {
+          const faceResult = this.faceLandmarker.detect(analyzeCanvas);
+          faces = faceResult.faceLandmarks || [];
+        } catch (e) { console.warn('Face detect error:', e); }
+
+        try {
+          const segResult = this.imageSegmenter.segment(analyzeCanvas);
+          if (segResult.confidenceMasks && segResult.confidenceMasks.length > 0) {
+            const mask = segResult.confidenceMasks[0];
+            const maskData = mask.getAsFloat32Array();
+            const mw = mask.width;
+            const mh = mask.height;
+
+            personMaskCanvas = document.createElement('canvas');
+            personMaskCanvas.width = mw;
+            personMaskCanvas.height = mh;
+            const mCtx = personMaskCanvas.getContext('2d');
+            const imgData = mCtx.createImageData(mw, mh);
+            for (let i = 0; i < maskData.length; i++) {
+              const alpha = Math.min(255, Math.max(0, Math.round(maskData[i] * 255)));
+              imgData.data[i * 4] = 255;
+              imgData.data[i * 4 + 1] = 255;
+              imgData.data[i * 4 + 2] = 255;
+              imgData.data[i * 4 + 3] = alpha;
+            }
+            mCtx.putImageData(imgData, 0, 0);
+            mask.close();
+          }
+        } catch (e) { console.warn('Segment error:', e); }
+
+        return { faces, personMask: personMaskCanvas };
+      }
+    };
+
+    // ==========================================
+    // 2. 狀態管理與預設參數 (Store)
+    // ==========================================
+    const DEFAULT_PARAMS = {
+      skinSmooth: 0, faceLight: 0, skinWhiten: 0, skinRosy: 0,
+      deShine: 0, lineSharpen: 0, bgBokeh: 0,
+      eyeBrighten: 0, teethWhiten: 0, lipTint: 0,
+      slimFace: 0, enlargeEyes: 0, slimNose: 0, smileLift: 0, chinAdjust: 0,
+      brightness: 0, contrast: 0, saturation: 0,
+      temperature: 0, tint: 0, highlights: 0, shadows: 0, skyBlue: 0, rotation: 0
+    };
+
+    const PORTRAIT_PRESETS = {
+      natural: { skinSmooth: 38, faceLight: 22, skinWhiten: 15, skinRosy: 12, lineSharpen: 25, eyeBrighten: 25, teethWhiten: 20, slimFace: 12 },
+      korean: { skinSmooth: 55, faceLight: 35, skinWhiten: 32, skinRosy: 18, deShine: 25, lineSharpen: 30, eyeBrighten: 35, lipTint: 25, slimFace: 18, enlargeEyes: 15 },
+      backlight: { faceLight: 55, shadows: 35, highlights: -20, skinSmooth: 30, skinWhiten: 15, lineSharpen: 20, eyeBrighten: 30 },
+      japanese: { brightness: 12, contrast: -10, saturation: -12, temperature: -12, skinSmooth: 35, skinWhiten: 20, lineSharpen: 15, skyBlue: 25, bgBokeh: 25 },
+      bokeh: { bgBokeh: 65, skinSmooth: 35, faceLight: 20, lineSharpen: 25, eyeBrighten: 25 },
+      none: {}
+    };
+
+    const Store = {
+      photos: [],
+      currentIndex: -1,
+      history: [],
+      historyStep: -1,
+      maxHistory: 20,
+
+      baseSource: null,
+      previewSource: null,
+      faces: [],
+      personMask: null,
+      params: { ...DEFAULT_PARAMS },
+
+      pushHistory(isDestructive = false) {
+        if (this.historyStep < this.history.length - 1) {
+          this.history = this.history.slice(0, this.historyStep + 1);
+        }
+        const prev = this.history[this.historyStep];
+        const snapshot = {
+          params: { ...this.params },
+          baseSource: isDestructive ? this.cloneCanvas(this.baseSource) : (prev?.baseSource || this.baseSource),
+          faces: isDestructive ? JSON.parse(JSON.stringify(this.faces)) : (prev?.faces || this.faces),
+          personMask: isDestructive ? (this.personMask ? this.cloneCanvas(this.personMask) : null) : (prev?.personMask || this.personMask)
+        };
+        this.history.push(snapshot);
+        if (this.history.length > this.maxHistory) this.history.shift();
+        else this.historyStep++;
+        UI.updateUndoRedoButtons();
+      },
+
+      cloneCanvas(source) {
+        const c = document.createElement('canvas');
+        c.width = source.naturalWidth || source.width;
+        c.height = source.naturalHeight || source.height;
+        c.getContext('2d').drawImage(source, 0, 0);
+        return c;
+      }
+    };
+
+    // ==========================================
+    // 3. 人像精修與液化渲染引擎 (PortraitEngine)
+    // ==========================================
+    const PortraitEngine = {
+      buildPreviewCache(source) {
+        const w = source.naturalWidth || source.width;
+        const h = source.naturalHeight || source.height;
+        const maxPreview = 840;
+        if (Math.max(w, h) <= maxPreview) {
+          Store.previewSource = source;
+          return;
+        }
+        const scale = maxPreview / Math.max(w, h);
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * scale);
+        c.height = Math.round(h * scale);
+        c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+        Store.previewSource = c;
+      },
+
+      render(usePreview = false) {
+        if (!Store.baseSource) return;
+
+        const source = (usePreview && Store.previewSource) ? Store.previewSource : Store.baseSource;
+        const srcW = source.naturalWidth || source.width;
+        const srcH = source.naturalHeight || source.height;
+        const baseW = Store.baseSource.naturalWidth || Store.baseSource.width;
+        const baseH = Store.baseSource.naturalHeight || Store.baseSource.height;
+
+        const p = Store.params;
+        const isRotated90 = p.rotation % 180 !== 0;
+        const workW = isRotated90 ? srcH : srcW;
+        const workH = isRotated90 ? srcW : srcH;
+        const displayW = isRotated90 ? baseH : baseW;
+        const displayH = isRotated90 ? baseW : baseH;
+
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = workW;
+        workCanvas.height = workH;
+        const wCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+        wCtx.save();
+        wCtx.filter = `brightness(${100 + p.brightness}%) contrast(${100 + p.contrast}%) saturate(${100 + p.saturation}%)`;
+        wCtx.translate(workW / 2, workH / 2);
+        wCtx.rotate((p.rotation * Math.PI) / 180);
+        wCtx.drawImage(source, -srcW / 2, -srcH / 2);
+        wCtx.restore();
+
+        const activeFaces = this.transformLandmarksForRotation(Store.faces, p.rotation);
+
+        if (activeFaces.length > 0 && (p.slimFace !== 0 || p.enlargeEyes !== 0 || p.slimNose !== 0 || p.smileLift !== 0 || p.chinAdjust !== 0)) {
+          this.applyFaceLiquify(workCanvas, activeFaces, p);
+        }
+
+        if (p.skinSmooth > 0) {
+          this.applySkinSmoothing(workCanvas, activeFaces, p.skinSmooth / 100);
+        }
+
+        if (p.lineSharpen > 0) {
+          this.applyEdgeSafeSharpen(workCanvas, p.lineSharpen / 100);
+        }
+
+        if (p.skinWhiten > 0 || p.skinRosy !== 0 || p.deShine > 0 || p.temperature !== 0 || p.tint !== 0 || p.highlights !== 0 || p.shadows !== 0 || p.skyBlue !== 0) {
+          const imgData = wCtx.getImageData(0, 0, workW, workH);
+          this.applySkinAndTonePixels(imgData, p);
+          wCtx.putImageData(imgData, 0, 0);
+        }
+
+        if (activeFaces.length > 0 && (p.faceLight > 0 || p.eyeBrighten > 0 || p.teethWhiten > 0 || p.lipTint > 0)) {
+          this.applyFacialEnhancements(wCtx, workW, workH, activeFaces, p);
+        }
+
+        if (p.bgBokeh > 0) {
+          this.applyPortraitBokeh(wCtx, workCanvas, p.bgBokeh / 100, p.rotation);
+        }
+
+        DOM.mainCanvas.width = displayW;
+        DOM.mainCanvas.height = displayH;
+        DOM.ctx.clearRect(0, 0, displayW, displayH);
+        DOM.ctx.drawImage(workCanvas, 0, 0, displayW, displayH);
+
+        this.drawMeshOverlay(displayW, displayH, activeFaces);
+        DOM.imageDimensions.innerText = `尺寸: ${displayW} × ${displayH} px`;
+      },
+
+      transformLandmarksForRotation(faces, rotation) {
+        if (!faces || faces.length === 0 || rotation === 0) return faces;
+        return faces.map(face => face.map(pt => {
+          if (rotation === 90) return { x: 1 - pt.y, y: pt.x, z: pt.z };
+          if (rotation === 180) return { x: 1 - pt.x, y: 1 - pt.y, z: pt.z };
+          if (rotation === 270) return { x: pt.y, y: 1 - pt.x, z: pt.z };
+          return pt;
+        }));
+      },
+
+      applyFaceLiquify(canvas, faces, p) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const srcData = ctx.getImageData(0, 0, w, h);
+        const dstData = ctx.createImageData(w, h);
+        const src = srcData.data;
+        const dst = dstData.data;
+
+        dst.set(src);
+
+        for (const lm of faces) {
+          const noseTip = { x: lm[1].x * w, y: lm[1].y * h };
+          const leftCheek = { x: lm[234].x * w, y: lm[234].y * h };
+          const rightCheek = { x: lm[454].x * w, y: lm[454].y * h };
+          const leftJaw = { x: lm[172].x * w, y: lm[172].y * h };
+          const rightJaw = { x: lm[397].x * w, y: lm[397].y * h };
+          const chin = { x: lm[152].x * w, y: lm[152].y * h };
+          const leftEye = { x: lm[468] ? lm[468].x * w : lm[159].x * w, y: lm[468] ? lm[468].y * h : lm[159].y * h };
+          const rightEye = { x: lm[473] ? lm[473].x * w : lm[386].x * w, y: lm[473] ? lm[473].y * h : lm[386].y * h };
+          const leftNoseWing = { x: lm[129].x * w, y: lm[129].y * h };
+          const rightNoseWing = { x: lm[358].x * w, y: lm[358].y * h };
+          const leftMouth = { x: lm[61].x * w, y: lm[61].y * h };
+          const rightMouth = { x: lm[291].x * w, y: lm[291].y * h };
+
+          const faceWidth = Math.hypot(rightCheek.x - leftCheek.x, rightCheek.y - leftCheek.y);
+          if (faceWidth < 20) continue;
+
+          const warps = [];
+
+          if (p.slimFace !== 0) {
+            const strength = (p.slimFace / 100) * 0.14;
+            const rCheek = faceWidth * 0.42;
+            warps.push({ type: 'translate', cx: leftCheek.x, cy: leftCheek.y, dx: (noseTip.x - leftCheek.x) * strength, dy: (noseTip.y - leftCheek.y) * strength * 0.4, r: rCheek });
+            warps.push({ type: 'translate', cx: rightCheek.x, cy: rightCheek.y, dx: (noseTip.x - rightCheek.x) * strength, dy: (noseTip.y - rightCheek.y) * strength * 0.4, r: rCheek });
+            warps.push({ type: 'translate', cx: leftJaw.x, cy: leftJaw.y, dx: (chin.x - leftJaw.x) * strength * 0.85, dy: 0, r: faceWidth * 0.35 });
+            warps.push({ type: 'translate', cx: rightJaw.x, cy: rightJaw.y, dx: (chin.x - rightJaw.x) * strength * 0.85, dy: 0, r: faceWidth * 0.35 });
+          }
+
+          if (p.enlargeEyes !== 0) {
+            const eyeScale = (p.enlargeEyes / 100) * 0.28;
+            const rEye = faceWidth * 0.19;
+            warps.push({ type: 'scale', cx: leftEye.x, cy: leftEye.y, scale: eyeScale, r: rEye });
+            warps.push({ type: 'scale', cx: rightEye.x, cy: rightEye.y, scale: eyeScale, r: rEye });
+          }
+
+          if (p.slimNose !== 0) {
+            const noseStrength = (p.slimNose / 100) * 0.22;
+            const rNose = faceWidth * 0.16;
+            warps.push({ type: 'translate', cx: leftNoseWing.x, cy: leftNoseWing.y, dx: (noseTip.x - leftNoseWing.x) * noseStrength, dy: 0, r: rNose });
+            warps.push({ type: 'translate', cx: rightNoseWing.x, cy: rightNoseWing.y, dx: (noseTip.x - rightNoseWing.x) * noseStrength, dy: 0, r: rNose });
+          }
+
+          if (p.smileLift !== 0) {
+            const smileStrength = (p.smileLift / 100) * faceWidth * 0.045;
+            const rMouth = faceWidth * 0.16;
+            warps.push({ type: 'translate', cx: leftMouth.x, cy: leftMouth.y, dx: -smileStrength * 0.35, dy: -smileStrength, r: rMouth });
+            warps.push({ type: 'translate', cx: rightMouth.x, cy: rightMouth.y, dx: smileStrength * 0.35, dy: -smileStrength, r: rMouth });
+          }
+
+          if (p.chinAdjust !== 0) {
+            const chinShift = (p.chinAdjust / 100) * faceWidth * 0.08;
+            warps.push({ type: 'translate', cx: chin.x, cy: chin.y, dx: 0, dy: chinShift, r: faceWidth * 0.35 });
+          }
+
+          const minX = Math.max(0, Math.floor(leftCheek.x - faceWidth * 0.35));
+          const maxX = Math.min(w - 1, Math.ceil(rightCheek.x + faceWidth * 0.35));
+          const minY = Math.max(0, Math.floor(Math.min(leftEye.y, rightEye.y) - faceWidth * 0.45));
+          const maxY = Math.min(h - 1, Math.ceil(chin.y + faceWidth * 0.35));
+
+          for (let y = minY; y <= maxY; y++) {
+            for (let x = minX; x <= maxX; x++) {
+              let sx = x;
+              let sy = y;
+
+              for (let k = 0; k < warps.length; k++) {
+                const wp = warps[k];
+                const vx = sx - wp.cx;
+                const vy = sy - wp.cy;
+                const distSq = vx * vx + vy * vy;
+                const rSq = wp.r * wp.r;
+
+                if (distSq < rSq) {
+                  const falloff = Math.pow(1 - distSq / rSq, 2);
+                  if (wp.type === 'translate') {
+                    sx -= wp.dx * falloff;
+                    sy -= wp.dy * falloff;
+                  } else if (wp.type === 'scale') {
+                    sx -= vx * wp.scale * falloff;
+                    sy -= vy * wp.scale * falloff;
+                  }
+                }
+              }
+
+              const x0 = Math.max(0, Math.min(w - 2, sx | 0));
+              const y0 = Math.max(0, Math.min(h - 2, sy | 0));
+              const fx = Math.max(0, Math.min(1, sx - x0));
+              const fy = Math.max(0, Math.min(1, sy - y0));
+
+              const i00 = (y0 * w + x0) * 4;
+              const i10 = i00 + 4;
+              const i01 = i00 + w * 4;
+              const i11 = i01 + 4;
+
+              const w00 = (1 - fx) * (1 - fy);
+              const w10 = fx * (1 - fy);
+              const w01 = (1 - fx) * fy;
+              const w11 = fx * fy;
+
+              const outIdx = (y * w + x) * 4;
+              dst[outIdx] = src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11;
+              dst[outIdx + 1] = src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11;
+              dst[outIdx + 2] = src[i00 + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11;
+            }
+          }
+        }
+
+        ctx.putImageData(dstData, 0, 0);
+      },
+
+      applySkinSmoothing(canvas, faces, strength) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        const blurCanvas = document.createElement('canvas');
+        blurCanvas.width = w;
+        blurCanvas.height = h;
+        const bCtx = blurCanvas.getContext('2d', { willReadFrequently: true });
+        const blurRadius = Math.max(2, Math.round(Math.min(w, h) * 0.008 * strength));
+        bCtx.filter = `blur(${blurRadius}px)`;
+        bCtx.drawImage(canvas, 0, 0);
+
+        const origImg = ctx.getImageData(0, 0, w, h);
+        const blurImg = bCtx.getImageData(0, 0, w, h);
+        const oData = origImg.data;
+        const bData = blurImg.data;
+
+        for (let i = 0; i < oData.length; i += 4) {
+          const r = oData[i], g = oData[i + 1], b = oData[i + 2];
+
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+
+          if (cr >= 133 && cr <= 173 && cb >= 77 && cb <= 127) {
+            const diff = Math.abs(r - bData[i]) + Math.abs(g - bData[i + 1]) + Math.abs(b - bData[i + 2]);
+            const edgeProtection = Math.max(0, 1 - diff / 85);
+            const alpha = strength * 0.85 * edgeProtection;
+
+            oData[i] = r * (1 - alpha) + bData[i] * alpha;
+            oData[i + 1] = g * (1 - alpha) + bData[i + 1] * alpha;
+            oData[i + 2] = b * (1 - alpha) + bData[i + 2] * alpha;
+          }
+        }
+
+        ctx.putImageData(origImg, 0, 0);
+      },
+
+      applyEdgeSafeSharpen(canvas, strength) {
+        const w = canvas.width;
+        const h = canvas.height;
+        if (w < 3 || h < 3) return;
+
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const srcImg = ctx.getImageData(0, 0, w, h);
+        const dstImg = ctx.createImageData(w, h);
+        const s = srcImg.data;
+        const d = dstImg.data;
+        d.set(s);
+
+        const lum = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < s.length; i += 4, p++) {
+          lum[p] = 0.299 * s[i] + 0.587 * s[i + 1] + 0.114 * s[i + 2];
+        }
+
+        const amount = strength * 1.45;
+
+        for (let y = 1; y < h - 1; y++) {
+          const row = y * w;
+          for (let x = 1; x < w - 1; x++) {
+            const p = row + x;
+            const idx = p * 4;
+
+            const r = s[idx], g = s[idx + 1], b = s[idx + 2];
+
+            const tl = lum[p - w - 1], tc = lum[p - w], tr = lum[p - w + 1];
+            const ml = lum[p - 1],     mc = lum[p],     mr = lum[p + 1];
+            const bl = lum[p + w - 1], bc = lum[p + w], br = lum[p + w + 1];
+
+            const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+            const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+            const edgeMag = Math.hypot(gx, gy);
+
+            if (edgeMag < 38) continue;
+
+            let edgeMask = Math.min(1, (edgeMag - 38) / 142);
+
+            const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+            const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+            const isSkinColor = (cr >= 133 && cr <= 173 && cb >= 77 && cb <= 127);
+
+            if (isSkinColor) {
+              if (edgeMag < 115) continue;
+              edgeMask *= ((edgeMag - 115) / 120) * 0.45;
+            }
+
+            const localAvg = (tl + tc + tr + ml + mr + bl + bc + br) * 0.125;
+            const highPass = mc - localAvg;
+
+            const delta = Math.max(-42, Math.min(42, highPass * amount * edgeMask));
+
+            d[idx]     = Math.min(255, Math.max(0, r + delta));
+            d[idx + 1] = Math.min(255, Math.max(0, g + delta));
+            d[idx + 2] = Math.min(255, Math.max(0, b + delta));
+          }
+        }
+
+        ctx.putImageData(dstImg, 0, 0);
+      },
+
+      applySkinAndTonePixels(imgData, p) {
+        const data = imgData.data;
+        const tempR = p.temperature * 1.4;
+        const tempB = -p.temperature * 1.4;
+        const tintG = -p.tint * 1.4;
+        const skyFactor = p.skyBlue / 100;
+        const whitenFactor = p.skinWhiten / 100;
+        const rosyFactor = p.skinRosy / 100;
+        const deShineFactor = p.deShine / 100;
+
+        for (let i = 0; i < data.length; i += 4) {
+          let r = data[i] + tempR;
+          let g = data[i + 1] + tintG;
+          let b = data[i + 2] + tempB;
+
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+          if (lum > 0.5 && p.highlights !== 0) {
+            const f = (lum - 0.5) * 2 * p.highlights * 0.5;
+            r += f; g += f; b += f;
+          } else if (lum <= 0.5 && p.shadows !== 0) {
+            const f = (0.5 - lum) * 2 * p.shadows * 0.5;
+            r += f; g += f; b += f;
+          }
+
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+          const isSkin = (cr >= 132 && cr <= 175 && cb >= 76 && cb <= 128);
+
+          if (isSkin) {
+            if (whitenFactor > 0) {
+              const lift = (1 - lum) * lum * 95 * whitenFactor;
+              r += lift * 0.95;
+              g += lift * 0.98;
+              b += lift * 1.05;
+            }
+            if (rosyFactor !== 0) {
+              r += rosyFactor * 24;
+              g -= rosyFactor * 6;
+              b += rosyFactor * 4;
+            }
+            if (deShineFactor > 0 && lum > 0.72) {
+              const shineWeight = ((lum - 0.72) / 0.28) * deShineFactor;
+              r -= r * 0.16 * shineWeight;
+              g -= g * 0.16 * shineWeight;
+              b -= b * 0.14 * shineWeight;
+            }
+          }
+
+          if (skyFactor !== 0 && b > r) {
+            const skyWeight = (b - r) / 255;
+            b += skyFactor * 60 * skyWeight;
+            g += skyFactor * 20 * skyWeight;
+            r -= skyFactor * 18 * skyWeight;
+          }
+
+          data[i] = r;
+          data[i + 1] = g;
+          data[i + 2] = b;
+        }
+      },
+
+      applyFacialEnhancements(ctx, w, h, faces, p) {
+        for (const lm of faces) {
+          const noseTip = { x: lm[1].x * w, y: lm[1].y * h };
+          const leftCheek = { x: lm[234].x * w, y: lm[234].y * h };
+          const rightCheek = { x: lm[454].x * w, y: lm[454].y * h };
+          const faceW = Math.hypot(rightCheek.x - leftCheek.x, rightCheek.y - leftCheek.y);
+
+          if (p.faceLight > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            const grad = ctx.createRadialGradient(noseTip.x, noseTip.y, faceW * 0.05, noseTip.x, noseTip.y, faceW * 0.75);
+            const alpha = (p.faceLight / 100) * 0.38;
+            grad.addColorStop(0, `rgba(255, 248, 240, ${alpha})`);
+            grad.addColorStop(0.6, `rgba(255, 245, 235, ${alpha * 0.45})`);
+            grad.addColorStop(1, 'rgba(255, 245, 235, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+          }
+
+          if (p.eyeBrighten > 0) {
+            const leftEyeIndices = [33, 160, 158, 133, 153, 144];
+            const rightEyeIndices = [362, 385, 387, 263, 373, 380];
+            this.enhanceEyeRegion(ctx, w, h, lm, leftEyeIndices, p.eyeBrighten / 100);
+            this.enhanceEyeRegion(ctx, w, h, lm, rightEyeIndices, p.eyeBrighten / 100);
+          }
+
+          if (p.teethWhiten > 0) {
+            const innerLipIndices = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+            this.whitenTeethRegion(ctx, w, h, lm, innerLipIndices, p.teethWhiten / 100);
+          }
+
+          if (p.lipTint > 0) {
+            const outerLipIndices = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+            ctx.save();
+            ctx.beginPath();
+            outerLipIndices.forEach((idx, i) => {
+              const px = lm[idx].x * w, py = lm[idx].y * h;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
+            ctx.closePath();
+            ctx.globalCompositeOperation = 'soft-light';
+            ctx.filter = `blur(${Math.max(1, faceW * 0.01)}px)`;
+            ctx.fillStyle = `rgba(225, 45, 75, ${(p.lipTint / 100) * 0.65})`;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      },
+
+      enhanceEyeRegion(ctx, w, h, lm, indices, strength) {
+        ctx.save();
+        ctx.beginPath();
+        indices.forEach((idx, i) => {
+          const px = lm[idx].x * w, py = lm[idx].y * h;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.fillStyle = `rgba(255, 255, 255, ${strength * 0.55})`;
+        ctx.fill();
+        ctx.restore();
+      },
+
+      whitenTeethRegion(ctx, w, h, lm, indices, strength) {
+        let minX = w, minY = h, maxX = 0, maxY = 0;
+        indices.forEach(idx => {
+          const px = lm[idx].x * w, py = lm[idx].y * h;
+          minX = Math.min(minX, px); minY = Math.min(minY, py);
+          maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+        });
+        const bw = Math.ceil(maxX - minX), bh = Math.ceil(maxY - minY);
+        if (bw <= 2 || bh <= 2) return;
+
+        const x0 = Math.max(0, Math.floor(minX)), y0 = Math.max(0, Math.floor(minY));
+        const imgData = ctx.getImageData(x0, y0, Math.min(w - x0, bw), Math.min(h - y0, bh));
+        const d = imgData.data;
+
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r > 110 && g > 100 && (r - b) > 10) {
+            const avg = (r + g + b) / 3;
+            const whiten = Math.min(255, avg + 35 * strength);
+            const alpha = strength * 0.65;
+            d[i] = r * (1 - alpha) + whiten * alpha;
+            d[i + 1] = g * (1 - alpha) + whiten * alpha;
+            d[i + 2] = b * (1 - alpha) + Math.min(255, whiten + 6) * alpha;
+          }
+        }
+        ctx.putImageData(imgData, x0, y0);
+      },
+
+      applyPortraitBokeh(ctx, workCanvas, strength, rotation) {
+        const w = workCanvas.width;
+        const h = workCanvas.height;
+
+        const blurCanvas = document.createElement('canvas');
+        blurCanvas.width = w;
+        blurCanvas.height = h;
+        const bCtx = blurCanvas.getContext('2d');
+        const radius = Math.max(3, Math.round(Math.min(w, h) * 0.028 * strength));
+        bCtx.filter = `blur(${radius}px)`;
+        bCtx.drawImage(workCanvas, 0, 0);
+
+        if (Store.personMask) {
+          const personLayer = document.createElement('canvas');
+          personLayer.width = w;
+          personLayer.height = h;
+          const pCtx = personLayer.getContext('2d');
+
+          pCtx.drawImage(workCanvas, 0, 0);
+          pCtx.globalCompositeOperation = 'destination-in';
+          pCtx.filter = `blur(${Math.max(1, Math.round(w * 0.004))}px)`;
+          pCtx.save();
+          pCtx.translate(w / 2, h / 2);
+          pCtx.rotate((rotation * Math.PI) / 180);
+          const mw = (rotation % 180 !== 0) ? h : w;
+          const mh = (rotation % 180 !== 0) ? w : h;
+          pCtx.drawImage(Store.personMask, -mw / 2, -mh / 2, mw, mh);
+          pCtx.restore();
+
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(blurCanvas, 0, 0);
+          ctx.drawImage(personLayer, 0, 0);
+        } else {
+          const maskCanvas = document.createElement('canvas');
+          maskCanvas.width = w;
+          maskCanvas.height = h;
+          const mCtx = maskCanvas.getContext('2d');
+          const grad = mCtx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.22, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(1, 'rgba(0,0,0,1)');
+          mCtx.fillStyle = grad;
+          mCtx.fillRect(0, 0, w, h);
+
+          bCtx.globalCompositeOperation = 'destination-in';
+          bCtx.drawImage(maskCanvas, 0, 0);
+          ctx.drawImage(bCtx.canvas, 0, 0);
+        }
+      },
+
+      applySpotHealAt(cx, cy, radius) {
+        if (!Store.baseSource) return;
+
+        const baseCanvas = Store.cloneCanvas(Store.baseSource);
+        const w = baseCanvas.width;
+        const h = baseCanvas.height;
+        const ctx = baseCanvas.getContext('2d', { willReadFrequently: true });
+
+        const r = Math.max(4, Math.round(radius));
+        const pad = r + 6;
+        const x0 = Math.max(0, Math.floor(cx - pad));
+        const y0 = Math.max(0, Math.floor(cy - pad));
+        const bw = Math.min(w - x0, pad * 2);
+        const bh = Math.min(h - y0, pad * 2);
+        if (bw <= 4 || bh <= 4) return;
+
+        const imgData = ctx.getImageData(x0, y0, bw, bh);
+        const d = imgData.data;
+
+        let sumR = 0, sumG = 0, sumB = 0, count = 0;
+        for (let py = 0; py < bh; py++) {
+          for (let px = 0; px < bw; px++) {
+            const dist = Math.hypot((x0 + px) - cx, (y0 + py) - cy);
+            if (dist >= r && dist <= r + 4) {
+              const idx = (py * bw + px) * 4;
+              sumR += d[idx];
+              sumG += d[idx + 1];
+              sumB += d[idx + 2];
+              count++;
+            }
+          }
+        }
+
+        if (count === 0) return;
+        const avgR = sumR / count;
+        const avgG = sumG / count;
+        const avgB = sumB / count;
+
+        for (let py = 0; py < bh; py++) {
+          for (let px = 0; px < bw; px++) {
+            const dist = Math.hypot((x0 + px) - cx, (y0 + py) - cy);
+            if (dist < r) {
+              const idx = (py * bw + px) * 4;
+              const feather = Math.pow(1 - dist / r, 1.5) * 0.88;
+              const microGrain = (Math.random() - 0.5) * 4;
+              d[idx] = d[idx] * (1 - feather) + (avgR + microGrain) * feather;
+              d[idx + 1] = d[idx + 1] * (1 - feather) + (avgG + microGrain) * feather;
+              d[idx + 2] = d[idx + 2] * (1 - feather) + (avgB + microGrain) * feather;
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, x0, y0);
+        Store.baseSource = baseCanvas;
+        this.buildPreviewCache(baseCanvas);
+        this.render(false);
+        Store.pushHistory(true);
+      },
+
+      drawMeshOverlay(w, h, faces) {
+        const mc = DOM.meshOverlayCanvas;
+        mc.width = w;
+        mc.height = h;
+        const mCtx = mc.getContext('2d');
+        mCtx.clearRect(0, 0, w, h);
+        if (!faces || faces.length === 0) return;
+
+        mCtx.fillStyle = 'rgba(200, 169, 126, 0.88)';
+        const dotSize = Math.max(2, Math.round(Math.min(w, h) * 0.003));
+        for (const lm of faces) {
+          for (let i = 0; i < lm.length; i += 2) {
+            mCtx.beginPath();
+            mCtx.arc(lm[i].x * w, lm[i].y * h, dotSize, 0, Math.PI * 2);
+            mCtx.fill();
+          }
+        }
+      },
+
+      async decodeFileToObjectURL(file) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'heic' || ext === 'heif' || file.type.includes('heic') || file.type.includes('heif')) {
+          const converted = await heic2any({ blob: file, toType: 'image/png' });
+          const blob = Array.isArray(converted) ? converted[0] : converted;
+          return URL.createObjectURL(blob);
+        }
+
+        const rawUrl = URL.createObjectURL(file);
+        const canDecodeNatively = await new Promise(resolve => {
+          const testImg = new Image();
+          testImg.onload = () => resolve(true);
+          testImg.onerror = () => resolve(false);
+          testImg.src = rawUrl;
+        });
+        if (canDecodeNatively) return rawUrl;
+        URL.revokeObjectURL(rawUrl);
+
+        if (ext === 'avif' || file.type === 'image/avif') {
+          const { decode } = await getAvifCodec();
+          const imageData = await decode(await file.arrayBuffer());
+          const c = document.createElement('canvas');
+          c.width = imageData.width;
+          c.height = imageData.height;
+          c.getContext('2d').putImageData(imageData, 0, 0);
+          const pngBlob = await new Promise(res => c.toBlob(res, 'image/png'));
+          return URL.createObjectURL(pngBlob);
+        }
+        throw new Error('不支援的圖片格式');
+      },
+
+      encodeCanvasToBMP(canvas) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const imgData = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+        const rowSize = Math.floor((24 * w + 31) / 32) * 4;
+        const pixelArraySize = rowSize * h;
+        const fileSize = 54 + pixelArraySize;
+        const buffer = new ArrayBuffer(fileSize);
+        const view = new DataView(buffer);
+
+        view.setUint16(0, 0x424D, false);
+        view.setUint32(2, fileSize, true);
+        view.setUint32(6, 0, true);
+        view.setUint32(10, 54, true);
+
+        view.setUint32(14, 40, true);
+        view.setInt32(18, w, true);
+        view.setInt32(22, -h, true);
+        view.setUint16(26, 1, true);
+        view.setUint16(28, 24, true);
+        view.setUint32(30, 0, true);
+        view.setUint32(34, pixelArraySize, true);
+        view.setInt32(38, 2835, true);
+        view.setInt32(42, 2835, true);
+        view.setUint32(46, 0, true);
+        view.setUint32(50, 0, true);
+
+        const bytes = new Uint8Array(buffer);
+        for (let y = 0; y < h; y++) {
+          let rowOffset = 54 + y * rowSize;
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            bytes[rowOffset++] = imgData[idx + 2];
+            bytes[rowOffset++] = imgData[idx + 1];
+            bytes[rowOffset++] = imgData[idx];
+          }
+        }
+        return new Blob([buffer], { type: 'image/bmp' });
+      },
+
+      async exportCanvas(sourceCanvas, format, quality) {
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = sourceCanvas.width;
+        exportCanvas.height = sourceCanvas.height;
+        const eCtx = exportCanvas.getContext('2d');
+
+        if (format === 'image/jpeg' || format === 'image/bmp') {
+          eCtx.fillStyle = '#FFFFFF';
+          eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+        }
+        eCtx.drawImage(sourceCanvas, 0, 0);
+
+        if (format === 'image/bmp') {
+          return this.encodeCanvasToBMP(exportCanvas);
+        }
+
+        if (format === 'image/avif') {
+          const nativeBlob = await new Promise(res => exportCanvas.toBlob(res, 'image/avif', quality));
+          if (nativeBlob && nativeBlob.type === 'image/avif') return nativeBlob;
+
+          const { encode } = await getAvifCodec();
+          const imgData = eCtx.getImageData(0, 0, exportCanvas.width, exportCanvas.height);
+          const avifBuf = await encode(imgData, { cqLevel: Math.round((1 - quality) * 63) });
+          return new Blob([avifBuf], { type: 'image/avif' });
+        }
+
+        return await new Promise((resolve, reject) => {
+          exportCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('匯出失敗')), format, quality);
+        });
+      }
+    };
+
+    // ==========================================
+    // 4. DOM 引用與介面更新管理 (UI)
+    // ==========================================
+    const DOM = {
+      galleryGrid: document.getElementById('galleryGrid'),
+      photoCount: document.getElementById('photoCount'),
+      fileInput: document.getElementById('fileInput'),
+      searchBox: document.getElementById('searchBox'),
+      viewport: document.getElementById('viewport'),
+      canvasContainer: document.getElementById('canvasContainer'),
+      mainCanvas: document.getElementById('mainCanvas'),
+      ctx: document.getElementById('mainCanvas').getContext('2d', { willReadFrequently: true }),
+      meshOverlayCanvas: document.getElementById('meshOverlayCanvas'),
+      imageDimensions: document.getElementById('imageDimensions'),
+      faceCountText: document.getElementById('faceCountText'),
+      zoomPercent: document.getElementById('zoomPercent'),
+      undoBtn: document.getElementById('undoBtn'),
+      redoBtn: document.getElementById('redoBtn'),
+      cropOverlay: document.getElementById('cropOverlay'),
+      cropToggleBtn: document.getElementById('cropToggleBtn'),
+      applyCropBtn: document.getElementById('applyCropBtn'),
+      resizeWidth: document.getElementById('resizeWidth'),
+      resizeHeight: document.getElementById('resizeHeight'),
+      aspectRatioLock: document.getElementById('aspectRatioLock'),
+      beforeAfterBadge: document.getElementById('beforeAfterBadge'),
+      brushCursor: document.getElementById('brushCursor')
+    };
+
+    const UI = {
+      showAlert(msg) {
+        const toast = document.getElementById('alertToast');
+        document.getElementById('alertMsg').innerText = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(this._alertTimer);
+        this._alertTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+      },
+
+      showLoading(show, text = '正在處理影像...') {
+        const el = document.getElementById('loadingToast');
+        document.getElementById('loadingToastText').innerText = text;
+        el.classList.toggle('hidden', !show);
+      },
+
+      updateUndoRedoButtons() {
+        DOM.undoBtn.disabled = Store.historyStep <= 0;
+        DOM.redoBtn.disabled = Store.historyStep >= Store.history.length - 1;
+      },
+
+      syncSlidersWithState() {
+        const p = Store.params;
+        Object.keys(DEFAULT_PARAMS).forEach(k => {
+          const input = document.getElementById(`${k}Input`);
+          const val = document.getElementById(`${k}Val`);
+          if (input) input.value = p[k];
+          if (val) val.innerText = p[k];
+        });
+        DOM.resizeWidth.value = DOM.mainCanvas.width || 0;
+        DOM.resizeHeight.value = DOM.mainCanvas.height || 0;
+      },
+
+      renderGallery() {
+        const query = DOM.searchBox.value.toLowerCase();
+        DOM.galleryGrid.innerHTML = '';
+        const filtered = Store.photos.filter(p => p.name.toLowerCase().includes(query));
+        DOM.photoCount.innerText = `${filtered.length} 幅`;
+
+        filtered.forEach(photo => {
+          const origIdx = Store.photos.findIndex(p => p.id === photo.id);
+          const isSelected = origIdx === Store.currentIndex;
+          const card = document.createElement('div');
+          card.className = `group relative w-24 md:w-auto aspect-square shrink-0 rounded-xl overflow-hidden border transition-all cursor-pointer ${
+            isSelected
+              ? 'border-bronze dark:border-champagne ring-2 ring-bronze/35 dark:ring-champagne/35 shadow-md'
+              : 'border-stone-300/70 dark:border-stone-800 hover:border-bronze/70 dark:hover:border-champagne/70'
+          }`;
+
+          card.innerHTML = `
+            <img src="${photo.url}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="${photo.name}">
+            <div class="absolute inset-0 bg-gradient-to-t from-obsidian/85 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition p-1.5 flex flex-col justify-between">
+              <button data-delete="${origIdx}" class="self-end w-6 h-6 rounded-full bg-obsidian/70 text-stone-200 hover:bg-rose-600 hover:text-white flex items-center justify-center transition" title="移除作品">
+                <i class="fa-solid fa-trash-can text-[10px]"></i>
+              </button>
+              <span class="font-serif text-[11px] text-stone-100 truncate px-1">${photo.name}</span>
+            </div>
+          `;
+
+          card.addEventListener('click', (e) => {
+            const delBtn = e.target.closest('button[data-delete]');
+            if (delBtn) {
+              e.stopPropagation();
+              deletePhoto(parseInt(delBtn.dataset.delete));
+            } else {
+              selectPhoto(origIdx);
+            }
+          });
+
+          DOM.galleryGrid.appendChild(card);
+        });
+      }
+    };
+
+    // ==========================================
+    // 5. 視窗控制、裁切、去痘筆刷與相片載入
+    // ==========================================
+    let zoomLevel = 1, panX = 0, panY = 0, isPanning = false, panStartX = 0, panStartY = 0;
+    let isCropping = false, cropRect = { x: 0, y: 0, w: 0, h: 0 };
+    let isDraggingCrop = false, isResizingCrop = false, activeHandle = null, dragStartX = 0, dragStartY = 0;
+    let isSpotHealing = false, brushRadius = 24;
+
+    function applyViewportTransform() {
+      DOM.canvasContainer.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+      DOM.zoomPercent.innerText = `${Math.round(zoomLevel * 100)}%`;
+      updateBrushCursorSize();
+    }
+
+    function updateBrushCursorSize() {
+      const displayDiameter = brushRadius * 2 * zoomLevel;
+      DOM.brushCursor.style.width = `${displayDiameter}px`;
+      DOM.brushCursor.style.height = `${displayDiameter}px`;
+    }
+
+    function fitToScreen() {
+      if (!DOM.mainCanvas.width || !DOM.mainCanvas.height) return;
+      const rect = DOM.viewport.getBoundingClientRect();
+      const scaleX = (rect.width - 72) / DOM.mainCanvas.width;
+      const scaleY = (rect.height - 72) / DOM.mainCanvas.height;
+      zoomLevel = Math.min(scaleX, scaleY, 1);
+      panX = 0;
+      panY = 0;
+      applyViewportTransform();
+    }
+
+    function toggleSpotHealMode(force) {
+      isSpotHealing = typeof force === 'boolean' ? force : !isSpotHealing;
+      const btn = document.getElementById('spotHealToggleBtn');
+      if (isSpotHealing) {
+        if (isCropping) toggleCropMode(false);
+        btn.innerText = '筆刷使用中';
+        btn.classList.add('bg-bronze', 'dark:bg-champagne', 'text-ivory', 'dark:text-obsidian', 'border-bronze', 'dark:border-champagne');
+        btn.classList.remove('bg-ivory', 'dark:bg-charcoal', 'text-bronze', 'dark:text-champagne');
+        DOM.canvasContainer.classList.remove('cursor-grab', 'active:cursor-grabbing');
+        DOM.canvasContainer.classList.add('cursor-none');
+      } else {
+        btn.innerText = '開啟筆刷';
+        btn.classList.remove('bg-bronze', 'dark:bg-champagne', 'text-ivory', 'dark:text-obsidian', 'border-bronze', 'dark:border-champagne');
+        btn.classList.add('bg-ivory', 'dark:bg-charcoal', 'text-bronze', 'dark:text-champagne');
+        DOM.canvasContainer.classList.add('cursor-grab', 'active:cursor-grabbing');
+        DOM.canvasContainer.classList.remove('cursor-none');
+        DOM.brushCursor.classList.add('hidden');
+      }
+    }
+
+    function updateCropOverlayDOM() {
+      DOM.cropOverlay.style.left = `${cropRect.x}px`;
+      DOM.cropOverlay.style.top = `${cropRect.y}px`;
+      DOM.cropOverlay.style.width = `${cropRect.w}px`;
+      DOM.cropOverlay.style.height = `${cropRect.h}px`;
+    }
+
+    function toggleCropMode(forceState) {
+      if (!Store.baseSource) return;
+      isCropping = typeof forceState === 'boolean' ? forceState : !isCropping;
+      if (isCropping) {
+        if (isSpotHealing) toggleSpotHealMode(false);
+        DOM.cropToggleBtn.classList.add('border-bronze', 'dark:border-champagne', 'text-bronze', 'dark:text-champagne');
+        DOM.applyCropBtn.classList.remove('hidden');
+        cropRect = {
+          x: Math.round(DOM.mainCanvas.width * 0.1),
+          y: Math.round(DOM.mainCanvas.height * 0.1),
+          w: Math.round(DOM.mainCanvas.width * 0.8),
+          h: Math.round(DOM.mainCanvas.height * 0.8)
+        };
+        updateCropOverlayDOM();
+        DOM.cropOverlay.classList.remove('hidden');
+      } else {
+        DOM.cropToggleBtn.classList.remove('border-bronze', 'dark:border-champagne', 'text-bronze', 'dark:text-champagne');
+        DOM.applyCropBtn.classList.add('hidden');
+        DOM.cropOverlay.classList.add('hidden');
+      }
+    }
+
+    async function applyCrop() {
+      if (!isCropping) return;
+      const x = Math.round(cropRect.x), y = Math.round(cropRect.y);
+      const w = Math.round(cropRect.w), h = Math.round(cropRect.h);
+      if (w < 10 || h < 10) return;
+
+      const newBase = document.createElement('canvas');
+      newBase.width = w;
+      newBase.height = h;
+      newBase.getContext('2d').drawImage(DOM.mainCanvas, x, y, w, h, 0, 0, w, h);
+
+      Store.baseSource = newBase;
+      Store.params = { ...DEFAULT_PARAMS };
+      PortraitEngine.buildPreviewCache(newBase);
+      toggleCropMode(false);
+
+      await analyzeCurrentPhotoAI();
+      PortraitEngine.render(false);
+      UI.syncSlidersWithState();
+      Store.pushHistory(true);
+      fitToScreen();
+    }
+
+    async function analyzeCurrentPhotoAI() {
+      if (!Store.baseSource) return;
+      if (!AIEngine.isReady) {
+        DOM.faceCountText.innerText = 'AI 模型載入中...';
+        return;
+      }
+      DOM.faceCountText.innerText = 'AI 識別五官中...';
+      const { faces, personMask } = await AIEngine.analyzeImage(Store.baseSource);
+      Store.faces = faces;
+      Store.personMask = personMask;
+      DOM.faceCountText.innerText = faces.length > 0 ? `已識別 ${faces.length} 張人臉` : '未偵測到人臉';
+    }
+
+    async function handleIncomingFiles(fileList) {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      let firstNewIndex = -1;
+      for (const file of files) {
+        UI.showLoading(true, `正在載入 ${file.name}...`);
+        try {
+          const url = await PortraitEngine.decodeFileToObjectURL(file);
+          const id = 'p_' + Math.random().toString(36).substring(2, 10);
+          Store.photos.push({ id, name: file.name, url, isObjectUrl: true, savedParams: null });
+          if (firstNewIndex === -1) firstNewIndex = Store.photos.length - 1;
+        } catch (err) {
+          UI.showAlert(`無法讀取 ${file.name}：${err.message}`);
+        }
+      }
+      UI.showLoading(false);
+      UI.renderGallery();
+      if (firstNewIndex !== -1) selectPhoto(firstNewIndex);
+    }
+
+    function selectPhoto(index) {
+      if (index < 0 || index >= Store.photos.length) return;
+      if (isCropping) toggleCropMode(false);
+
+      if (Store.currentIndex >= 0 && Store.photos[Store.currentIndex]) {
+        Store.photos[Store.currentIndex].savedParams = { ...Store.params };
+      }
+
+      Store.currentIndex = index;
+      UI.renderGallery();
+
+      const photo = Store.photos[index];
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = async () => {
+        Store.baseSource = img;
+        Store.params = photo.savedParams ? { ...photo.savedParams } : { ...DEFAULT_PARAMS };
+        Store.history = [];
+        Store.historyStep = -1;
+
+        PortraitEngine.buildPreviewCache(img);
+        await analyzeCurrentPhotoAI();
+        PortraitEngine.render(false);
+        UI.syncSlidersWithState();
+        Store.pushHistory(true);
+        fitToScreen();
+      };
+      img.src = photo.url;
+    }
+
+    function deletePhoto(index) {
+      const removed = Store.photos.splice(index, 1)[0];
+      if (removed && removed.isObjectUrl) URL.revokeObjectURL(removed.url);
+
+      if (Store.photos.length === 0) {
+        Store.currentIndex = -1;
+        Store.baseSource = null;
+        DOM.ctx.clearRect(0, 0, DOM.mainCanvas.width, DOM.mainCanvas.height);
+        DOM.imageDimensions.innerText = '尺寸: - × - px';
+        DOM.faceCountText.innerText = '無作品';
+      } else if (Store.currentIndex >= Store.photos.length) {
+        selectPhoto(Store.photos.length - 1);
+      } else if (Store.currentIndex === index) {
+        selectPhoto(Math.max(0, index - 1));
+      } else if (Store.currentIndex > index) {
+        Store.currentIndex--;
+      }
+      UI.renderGallery();
+    }
+
+    function restoreHistory(step) {
+      const state = Store.history[step];
+      if (!state) return;
+      Store.historyStep = step;
+      Store.baseSource = state.baseSource;
+      Store.faces = state.faces;
+      Store.personMask = state.personMask;
+      Store.params = { ...state.params };
+      PortraitEngine.buildPreviewCache(Store.baseSource);
+      PortraitEngine.render(false);
+      UI.syncSlidersWithState();
+      UI.updateUndoRedoButtons();
+    }
+
+    // ==========================================
+    // 6. 事件綁定與系統啟動
+    // ==========================================
+    function init() {
+      AIEngine.init();
+
+      const samples = [
+        { name: '晨光人像特寫.jpg', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=85' },
+        { name: '逆光剪影人像.jpg', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=1000&q=85' },
+        { name: '恬靜微笑寫真.jpg', url: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=1000&q=85' }
+      ];
+      samples.forEach(s => Store.photos.push({ id: Math.random().toString(36).slice(2), name: s.name, url: s.url, isObjectUrl: false, savedParams: null }));
+      if (Store.photos.length > 0) selectPhoto(0);
+
+      // 右側功能分頁切換 (香檳金 / 古銅金質感)
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('active', 'bg-ivory', 'dark:bg-charcoal', 'text-bronze', 'dark:text-champagne', 'border-bronze/40', 'dark:border-champagne/40', 'shadow-sm');
+            b.classList.add('text-stone-600', 'dark:text-stone-400', 'border-transparent');
+          });
+          btn.classList.add('active', 'bg-ivory', 'dark:bg-charcoal', 'text-bronze', 'dark:text-champagne', 'border-bronze/40', 'dark:border-champagne/40', 'shadow-sm');
+          btn.classList.remove('text-stone-600', 'dark:text-stone-400', 'border-transparent');
+
+          document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+        });
+      });
+
+      // 一鍵精修預設套用
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!Store.baseSource) return;
+          const preset = PORTRAIT_PRESETS[btn.dataset.preset] || {};
+          Store.params = { ...DEFAULT_PARAMS, rotation: Store.params.rotation, ...preset };
+          PortraitEngine.render(false);
+          UI.syncSlidersWithState();
+          Store.pushHistory(false);
+        });
+      });
+
+      // 批次套用參數至全部作品
+      document.getElementById('syncAllBtn').addEventListener('click', () => {
+        if (Store.photos.length <= 1) return;
+        const currentParams = { ...Store.params, rotation: 0 };
+        Store.photos.forEach(p => { p.savedParams = { ...currentParams }; });
+        UI.showAlert(`已將目前人像精修與調色參數同步套用至全部 ${Store.photos.length} 幅作品！`);
+      });
+
+      // 顯示/隱藏 AI 五官網格
+      document.getElementById('toggleMeshBtn').addEventListener('click', () => {
+        DOM.meshOverlayCanvas.classList.toggle('hidden');
+      });
+
+      // 去痘筆刷控制
+      document.getElementById('spotHealToggleBtn').addEventListener('click', () => toggleSpotHealMode());
+      document.getElementById('brushSizeInput').addEventListener('input', (e) => {
+        brushRadius = parseInt(e.target.value);
+        document.getElementById('brushSizeVal').innerText = `${brushRadius}px`;
+        updateBrushCursorSize();
+      });
+
+      // 曜石暗夜 / 宣紙晨光主題切換 (與 index.html 共用 atelier_theme)
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('atelier_theme', isDark ? 'dark' : 'light');
+      });
+
+      // 檔案匯入與全螢幕拖曳
+      DOM.fileInput.addEventListener('change', (e) => {
+        handleIncomingFiles(e.target.files);
+        DOM.fileInput.value = '';
+      });
+
+      let dragCounter = 0;
+      const dropOverlay = document.getElementById('globalDropOverlay');
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer?.types?.includes('Files')) {
+          dragCounter++;
+          dropOverlay.classList.remove('hidden');
+        }
+      });
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) { dragCounter = 0; dropOverlay.classList.add('hidden'); }
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        dropOverlay.classList.add('hidden');
+        if (e.dataTransfer?.files?.length > 0) handleIncomingFiles(e.dataTransfer.files);
+      });
+
+      DOM.searchBox.addEventListener('input', () => UI.renderGallery());
+
+      // 畫布互動 (縮放、平移、去痘筆刷點擊)
+      DOM.viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+        zoomLevel = Math.min(Math.max(0.1, zoomLevel * factor), 5);
+        applyViewportTransform();
+      }, { passive: false });
+
+      DOM.viewport.addEventListener('mousemove', (e) => {
+        if (isSpotHealing) {
+          DOM.brushCursor.classList.remove('hidden');
+          DOM.brushCursor.style.left = `${e.clientX}px`;
+          DOM.brushCursor.style.top = `${e.clientY}px`;
+        }
+      });
+      DOM.viewport.addEventListener('mouseleave', () => DOM.brushCursor.classList.add('hidden'));
+
+      DOM.viewport.addEventListener('mousedown', (e) => {
+        if (e.target.closest('#cropOverlay') || e.target.closest('button')) return;
+
+        if (isSpotHealing && Store.baseSource) {
+          const rect = DOM.mainCanvas.getBoundingClientRect();
+          const canvasX = (e.clientX - rect.left) / zoomLevel;
+          const canvasY = (e.clientY - rect.top) / zoomLevel;
+          if (canvasX >= 0 && canvasX <= DOM.mainCanvas.width && canvasY >= 0 && canvasY <= DOM.mainCanvas.height) {
+            PortraitEngine.applySpotHealAt(canvasX, canvasY, brushRadius);
+          }
+          return;
+        }
+
+        isPanning = true;
+        panStartX = e.clientX - panX;
+        panStartY = e.clientY - panY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (isPanning) {
+          panX = e.clientX - panStartX;
+          panY = e.clientY - panStartY;
+          applyViewportTransform();
+        } else if (isDraggingCrop) {
+          const dx = (e.clientX - dragStartX) / zoomLevel;
+          const dy = (e.clientY - dragStartY) / zoomLevel;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          cropRect.x = Math.max(0, Math.min(DOM.mainCanvas.width - cropRect.w, cropRect.x + dx));
+          cropRect.y = Math.max(0, Math.min(DOM.mainCanvas.height - cropRect.h, cropRect.y + dy));
+          updateCropOverlayDOM();
+        } else if (isResizingCrop) {
+          const dx = (e.clientX - dragStartX) / zoomLevel;
+          const dy = (e.clientY - dragStartY) / zoomLevel;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+
+          if (activeHandle.includes('e')) cropRect.w = Math.max(20, Math.min(DOM.mainCanvas.width - cropRect.x, cropRect.w + dx));
+          if (activeHandle.includes('s')) cropRect.h = Math.max(20, Math.min(DOM.mainCanvas.height - cropRect.y, cropRect.h + dy));
+          if (activeHandle.includes('w')) {
+            const shift = Math.max(-cropRect.x, Math.min(cropRect.w - 20, dx));
+            cropRect.x += shift;
+            cropRect.w -= shift;
+          }
+          if (activeHandle.includes('n')) {
+            const shift = Math.max(-cropRect.y, Math.min(cropRect.h - 20, dy));
+            cropRect.y += shift;
+            cropRect.h -= shift;
+          }
+          updateCropOverlayDOM();
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        isPanning = false;
+        isDraggingCrop = false;
+        isResizingCrop = false;
+        activeHandle = null;
+      });
+
+      document.getElementById('zoomInBtn').addEventListener('click', () => { zoomLevel = Math.min(5, zoomLevel * 1.2); applyViewportTransform(); });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => { zoomLevel = Math.max(0.1, zoomLevel / 1.2); applyViewportTransform(); });
+      document.getElementById('fitViewBtn').addEventListener('click', fitToScreen);
+      document.getElementById('resetViewBtn').addEventListener('click', () => { zoomLevel = 1; panX = 0; panY = 0; applyViewportTransform(); });
+
+      // 按住原圖對比 (Before / After)
+      const compareBtn = document.getElementById('compareBtn');
+      const showBefore = () => {
+        if (!Store.baseSource) return;
+        DOM.beforeAfterBadge.classList.remove('hidden');
+        const temp = { ...Store.params };
+        Store.params = { ...DEFAULT_PARAMS, rotation: temp.rotation };
+        PortraitEngine.render(false);
+        Store.params = temp;
+      };
+      const showAfter = () => {
+        if (!Store.baseSource) return;
+        DOM.beforeAfterBadge.classList.add('hidden');
+        PortraitEngine.render(false);
+      };
+      compareBtn.addEventListener('mousedown', showBefore);
+      compareBtn.addEventListener('mouseup', showAfter);
+      compareBtn.addEventListener('mouseleave', showAfter);
+      compareBtn.addEventListener('touchstart', (e) => { e.preventDefault(); showBefore(); });
+      compareBtn.addEventListener('touchend', showAfter);
+
+      // Undo / Redo
+      DOM.undoBtn.addEventListener('click', () => { if (Store.historyStep > 0) restoreHistory(Store.historyStep - 1); });
+      DOM.redoBtn.addEventListener('click', () => { if (Store.historyStep < Store.history.length - 1) restoreHistory(Store.historyStep + 1); });
+
+      // 綁定所有滑桿
+      Object.keys(DEFAULT_PARAMS).forEach(key => {
+        if (key === 'rotation') return;
+        const input = document.getElementById(`${key}Input`);
+        const valDisplay = document.getElementById(`${key}Val`);
+        if (!input) return;
+
+        input.addEventListener('input', (e) => {
+          Store.params[key] = parseFloat(e.target.value);
+          if (valDisplay) valDisplay.innerText = Store.params[key];
+          PortraitEngine.render(true);
+        });
+        input.addEventListener('change', () => {
+          PortraitEngine.render(false);
+          Store.pushHistory(false);
+        });
+      });
+
+      // 全部重置
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        if (!Store.baseSource) return;
+        Store.params = { ...DEFAULT_PARAMS };
+        PortraitEngine.render(false);
+        UI.syncSlidersWithState();
+        Store.pushHistory(false);
+      });
+
+      // 旋轉與解析度修改
+      document.getElementById('rotateBtn').addEventListener('click', () => {
+        if (!Store.baseSource) return;
+        Store.params.rotation = (Store.params.rotation + 90) % 360;
+        PortraitEngine.render(false);
+        UI.syncSlidersWithState();
+        Store.pushHistory(false);
+        fitToScreen();
+      });
+
+      DOM.resizeWidth.addEventListener('input', () => {
+        if (DOM.aspectRatioLock.checked && DOM.mainCanvas.width) {
+          DOM.resizeHeight.value = Math.round(DOM.resizeWidth.value * (DOM.mainCanvas.height / DOM.mainCanvas.width));
+        }
+      });
+      DOM.resizeHeight.addEventListener('input', () => {
+        if (DOM.aspectRatioLock.checked && DOM.mainCanvas.height) {
+          DOM.resizeWidth.value = Math.round(DOM.resizeHeight.value * (DOM.mainCanvas.width / DOM.mainCanvas.height));
+        }
+      });
+      document.getElementById('applyResizeBtn').addEventListener('click', async () => {
+        if (!Store.baseSource) return;
+        const newW = parseInt(DOM.resizeWidth.value);
+        const newH = parseInt(DOM.resizeHeight.value);
+        if (newW > 0 && newH > 0) {
+          const newBase = document.createElement('canvas');
+          newBase.width = newW;
+          newBase.height = newH;
+          newBase.getContext('2d').drawImage(DOM.mainCanvas, 0, 0, newW, newH);
+
+          Store.baseSource = newBase;
+          Store.params = { ...DEFAULT_PARAMS };
+          PortraitEngine.buildPreviewCache(newBase);
+          await analyzeCurrentPhotoAI();
+          PortraitEngine.render(false);
+          UI.syncSlidersWithState();
+          Store.pushHistory(true);
+          fitToScreen();
+        }
+      });
+
+      // 裁切控制
+      DOM.cropToggleBtn.addEventListener('click', () => toggleCropMode());
+      DOM.applyCropBtn.addEventListener('click', applyCrop);
+      DOM.cropOverlay.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        if (e.target.dataset.handle) {
+          isResizingCrop = true;
+          activeHandle = e.target.dataset.handle;
+        } else {
+          isDraggingCrop = true;
+        }
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+      });
+
+      // 單張匯出與批次 ZIP 匯出
+      let isBatchExportMode = false;
+      const exportModal = document.getElementById('exportModal');
+      const exportFormat = document.getElementById('exportFormat');
+      const exportQuality = document.getElementById('exportQuality');
+      const qualityGroup = document.getElementById('qualityGroup');
+      const formatDescText = document.getElementById('formatDescText');
+
+      const FORMAT_INFO = {
+        'image/avif': { ext: 'avif', lossless: false, desc: '適合追求最小檔案體積與高色彩深度的現代裝置。' },
+        'image/webp': { ext: 'webp', lossless: false, desc: '網頁與社群分享最佳選擇，兼顧高畫質、透明通道與極小體積。' },
+        'image/jpeg': { ext: 'jpg',  lossless: false, desc: '通用相容性最高，適合沖洗、傳送與所有舊型裝置開啟。' },
+        'image/png':  { ext: 'png',  lossless: true,  desc: '無損壓縮格式，完整保留每一像素細節（檔案較大）。' },
+        'image/bmp':  { ext: 'bmp',  lossless: true,  desc: '未經壓縮的原始點陣圖，適合專業修圖或印刷軟體匯入。' }
+      };
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        if (!Store.baseSource) return;
+        isBatchExportMode = false;
+        document.getElementById('exportModalTitle').innerHTML = '<span class="font-display italic text-lg text-bronze dark:text-champagne">Export</span><h3 class="font-serif text-base font-medium text-stone-900 dark:text-stone-100 tracking-wider">匯出目前精修作品</h3>';
+        document.getElementById('singleFileNameGroup').classList.remove('hidden');
+        const currPhoto = Store.photos[Store.currentIndex];
+        const rawName = currPhoto ? currPhoto.name.replace(/\.[^/.]+$/, '') : 'portrait';
+        document.getElementById('exportFileName').value = `${rawName}_atelier`;
+        exportModal.classList.remove('hidden');
+      });
+
+      document.getElementById('batchExportZipBtn').addEventListener('click', () => {
+        if (Store.photos.length === 0) return;
+        isBatchExportMode = true;
+        document.getElementById('exportModalTitle').innerHTML = `<span class="font-display italic text-lg text-bronze dark:text-champagne">Archive</span><h3 class="font-serif text-base font-medium text-stone-900 dark:text-stone-100 tracking-wider">批次套用精修並打包 ZIP (${Store.photos.length} 幅)</h3>`;
+        document.getElementById('singleFileNameGroup').classList.add('hidden');
+        exportModal.classList.remove('hidden');
+      });
+
+      document.getElementById('closeExportModal').addEventListener('click', () => exportModal.classList.add('hidden'));
+      document.getElementById('cancelExportBtn').addEventListener('click', () => exportModal.classList.add('hidden'));
+      exportQuality.addEventListener('input', (e) => document.getElementById('exportQualityVal').innerText = `${e.target.value}%`);
+      exportFormat.addEventListener('change', (e) => {
+        const info = FORMAT_INFO[e.target.value] || FORMAT_INFO['image/jpeg'];
+        formatDescText.innerText = info.desc;
+        qualityGroup.classList.toggle('opacity-40', info.lossless);
+        qualityGroup.classList.toggle('pointer-events-none', info.lossless);
+      });
+
+      document.getElementById('confirmExportBtn').addEventListener('click', async () => {
+        const format = exportFormat.value;
+        const quality = parseFloat(exportQuality.value) / 100;
+        const ext = (FORMAT_INFO[format] || { ext: 'jpg' }).ext;
+        exportModal.classList.add('hidden');
+
+        if (!isBatchExportMode) {
+          const filename = `${document.getElementById('exportFileName').value.trim() || 'portrait_atelier'}.${ext}`;
+          UI.showLoading(true, `正在編碼並匯出 ${ext.toUpperCase()}...`);
+          try {
+            const blob = await PortraitEngine.exportCanvas(DOM.mainCanvas, format, quality);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch (err) {
+            UI.showAlert(`匯出失敗：${err.message}`);
+          } finally {
+            UI.showLoading(false);
+          }
+        } else {
+          const zip = new JSZip();
+          const baseParams = { ...Store.params, rotation: 0 };
+          for (let i = 0; i < Store.photos.length; i++) {
+            const photo = Store.photos[i];
+            UI.showLoading(true, `批次精修與轉檔中 (${i + 1}/${Store.photos.length}): ${photo.name}`);
+            try {
+              const img = await new Promise((res, rej) => {
+                const im = new Image();
+                im.crossOrigin = 'anonymous';
+                im.onload = () => res(im);
+                im.onerror = rej;
+                im.src = photo.url;
+              });
+              Store.baseSource = img;
+              Store.params = photo.savedParams ? { ...photo.savedParams } : { ...baseParams };
+              await analyzeCurrentPhotoAI();
+              PortraitEngine.render(false);
+              const blob = await PortraitEngine.exportCanvas(DOM.mainCanvas, format, quality);
+              const rawName = photo.name.replace(/\.[^/.]+$/, '');
+              zip.file(`${rawName}_atelier.${ext}`, blob);
+            } catch (e) {
+              console.warn(`跳過失敗檔案 ${photo.name}:`, e);
+            }
+          }
+          UI.showLoading(true, '正在壓縮打包 ZIP 檔案...');
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Atelier_Portraits_${ext}.zip`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          UI.showLoading(false);
+          selectPhoto(Store.currentIndex);
+        }
+      });
+
+      // 幻燈片播放
+      const slideshowModal = document.getElementById('slideshowModal');
+      let slideTimer = null, isPlaying = false;
+      const updateSlide = () => {
+        const p = Store.photos[Store.currentIndex];
+        if (!p) return;
+        const img = document.getElementById('slideshowImage');
+        img.src = p.url;
+        document.getElementById('slideshowTitle').innerText = `${p.name} (${Store.currentIndex + 1} / ${Store.photos.length})`;
+      };
+      const startTimer = () => {
+        clearInterval(slideTimer);
+        isPlaying = true;
+        document.getElementById('playPauseIcon').className = 'fa-solid fa-pause text-lg';
+        slideTimer = setInterval(() => { Store.currentIndex = (Store.currentIndex + 1) % Store.photos.length; updateSlide(); }, 3000);
+      };
+      const stopTimer = () => {
+        clearInterval(slideTimer);
+        isPlaying = false;
+        document.getElementById('playPauseIcon').className = 'fa-solid fa-play text-lg';
+      };
+
+      document.getElementById('slideshowBtn').addEventListener('click', () => {
+        if (Store.photos.length === 0) return;
+        slideshowModal.classList.remove('hidden');
+        updateSlide();
+        startTimer();
+      });
+      document.getElementById('closeSlideshowBtn').addEventListener('click', () => {
+        stopTimer();
+        slideshowModal.classList.add('hidden');
+        if (document.fullscreenElement) document.exitFullscreen();
+        selectPhoto(Store.currentIndex);
+      });
+      document.getElementById('playPauseSlideBtn').addEventListener('click', () => isPlaying ? stopTimer() : startTimer());
+      document.getElementById('prevSlideBtn').addEventListener('click', () => { Store.currentIndex = (Store.currentIndex - 1 + Store.photos.length) % Store.photos.length; updateSlide(); });
+      document.getElementById('nextSlideBtn').addEventListener('click', () => { Store.currentIndex = (Store.currentIndex + 1) % Store.photos.length; updateSlide(); });
+      document.getElementById('toggleFullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) slideshowModal.requestFullscreen().catch(() => {});
+        else document.exitFullscreen();
+      });
+
+      // 全域鍵盤快捷鍵
+      let isSpaceDown = false;
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) { if (Store.historyStep < Store.history.length - 1) restoreHistory(Store.historyStep + 1); }
+          else { if (Store.historyStep > 0) restoreHistory(Store.historyStep - 1); }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          if (Store.historyStep < Store.history.length - 1) restoreHistory(Store.historyStep + 1);
+        } else if (e.key === 'ArrowRight' && Store.photos.length > 0) {
+          selectPhoto((Store.currentIndex + 1) % Store.photos.length);
+        } else if (e.key === 'ArrowLeft' && Store.photos.length > 0) {
+          selectPhoto((Store.currentIndex - 1 + Store.photos.length) % Store.photos.length);
+        } else if (e.code === 'Space' && slideshowModal.classList.contains('hidden')) {
+          e.preventDefault();
+          if (!isSpaceDown) { isSpaceDown = true; showBefore(); }
+        } else if (e.key === 'Escape') {
+          if (!slideshowModal.classList.contains('hidden')) document.getElementById('closeSlideshowBtn').click();
+          if (!exportModal.classList.contains('hidden')) exportModal.classList.add('hidden');
+          if (isCropping) toggleCropMode(false);
+          if (isSpotHealing) toggleSpotHealMode(false);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' && isSpaceDown) { isSpaceDown = false; showAfter(); }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

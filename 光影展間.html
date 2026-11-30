@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lumina — 數位藝廊與電影放映室</title>
+  <!-- 引入 Tailwind CSS 以建立純淨響應式介面 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Google Fonts: Noto Serif TC 與 Inter 提升藝廊級排版質感 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Noto+Serif+TC:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* 1.5 秒重物阻尼感緩動曲線，實現電影場燈漸暗與鏡頭推進 */
+      --transition-theater: 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+      --transition-photo: 1.4s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0b0c;
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .font-serif-editorial {
+      font-family: 'Noto Serif TC', Georgia, serif;
+    }
+
+    /* =========================================
+       動態環境光暈層 (Ambient Glow Layer)
+       ========================================= */
+    #ambient-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background-color: #0d0d0f;
+      transition: background-color var(--transition-theater);
+    }
+
+    /* 電影模式：背景沉入深邃炭黑 */
+    body.mode-cinema #ambient-stage {
+      background-color: #050506;
+    }
+
+    .ambient-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      opacity: 0.48;
+      transform: translate(-50%, -50%) scale(1);
+      transition:
+        background-color 2.2s ease,
+        opacity var(--transition-theater),
+        transform var(--transition-theater),
+        filter var(--transition-theater);
+      pointer-events: none;
+      will-change: transform, opacity, background-color;
+    }
+
+    #orb-primary {
+      width: 75vw;
+      height: 75vw;
+      top: 45%;
+      left: 42%;
+    }
+
+    #orb-secondary {
+      width: 65vw;
+      height: 65vw;
+      top: 60%;
+      left: 62%;
+      opacity: 0.35;
+    }
+
+    /* 電影模式：場燈漸暗，環境光暈收斂且大幅壓低明度 */
+    body.mode-cinema .ambient-orb {
+      opacity: 0.08;
+      transform: translate(-50%, -50%) scale(0.78);
+      filter: blur(140px);
+    }
+
+    /* 細微膠卷/畫紙質感噪點覆蓋層，消除漸層色帶並增加高級感 */
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.25) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+
+    /* =========================================
+       照片展演舞台 (Viewport & Frame)
+       ========================================= */
+    #photo-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      /* 藝廊模式保留四周呼吸留白 */
+      padding: clamp(24px, 6vh, 64px) clamp(24px, 6vw, 80px);
+      transition: padding var(--transition-theater);
+    }
+
+    /* 電影模式：釋放邊界，讓畫面貼近銀幕張力 */
+    body.mode-cinema #photo-stage {
+      padding: clamp(8px, 1.5vh, 20px) clamp(8px, 1.5vw, 24px);
+    }
+
+    .slide-slot {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: inherit;
+      opacity: 0;
+      transform: scale(0.985);
+      transition: opacity var(--transition-photo), transform var(--transition-photo);
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+
+    .slide-slot.is-active {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+
+    .slide-slot.is-exiting {
+      opacity: 0;
+      transform: scale(1.015);
+    }
+
+    /* 照片外框容器：處理藝廊懸浮陰影與電影銀幕過渡 */
+    .photo-frame {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      /* 藝廊模式柔和立體陰影與極細高光邊框 */
+      box-shadow:
+        0 28px 70px -15px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.08);
+      transition:
+        border-radius var(--transition-theater),
+        box-shadow var(--transition-theater),
+        transform var(--transition-theater);
+      will-change: transform, box-shadow;
+    }
+
+    /* 電影模式：陰影融入暗場，圓角收斂 */
+    body.mode-cinema .photo-frame {
+      border-radius: 4px;
+      box-shadow:
+        0 35px 90px -10px rgba(0, 0, 0, 0.95),
+        0 0 0 1px rgba(255, 255, 255, 0.03);
+    }
+
+    .photo-img {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - clamp(48px, 12vh, 128px));
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      transform-origin: center center;
+      transition:
+        max-height var(--transition-theater),
+        transform 12s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      will-change: transform;
+    }
+
+    body.mode-cinema .photo-img {
+      max-height: calc(100vh - clamp(16px, 3vh, 40px));
+    }
+
+    /* Ken Burns 電影緩慢推鏡效果 */
+    .photo-img.ken-burns-active {
+      transform: scale(1.075) translate(var(--kb-x, 0%), var(--kb-y, 0%));
+    }
+
+    /* =========================================
+       無干擾懸浮 UI (Auto-hiding Glass HUD)
+       ========================================= */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-layer.hud-hidden {
+      opacity: 0;
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    .glass-pill {
+      background: rgba(18, 18, 22, 0.58);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    /* 模式切換膠囊滑塊 */
+    .mode-switch-btn {
+      position: relative;
+      transition: color 0.4s ease, background-color 0.4s ease;
+    }
+
+    .mode-switch-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    /* 曲名與模式微提示浮層 */
+    #toast-indicator {
+      position: fixed;
+      bottom: 92px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #toast-indicator.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 歡迎邀請畫面微光呼吸動畫 */
+    @keyframes breathe {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.75; transform: scale(1.06); }
+    }
+
+    .welcome-aura {
+      animation: breathe 7s ease-in-out infinite;
+    }
+
+    /* 自訂極簡音量滑桿 */
+    input[type="range"].minimal-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.18);
+      height: 3px;
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"].minimal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ffffff;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    input[type="range"].minimal-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+  </style>
+</head>
+<body class="mode-gallery">
+
+  <!-- 1. 動態環境光暈背景層 -->
+  <div id="ambient-stage">
+    <div id="orb-primary" class="ambient-orb" style="background-color: #2e3440;"></div>
+    <div id="orb-secondary" class="ambient-orb" style="background-color: #3b2f2f;"></div>
+  </div>
+  <div class="grain-overlay"></div>
+
+  <!-- 2. 雙緩衝照片展演舞台 -->
+  <main id="photo-stage" aria-label="照片播放舞台">
+    <div id="slot-a" class="slide-slot">
+      <div class="photo-frame">
+        <img id="img-a" class="photo-img" alt="展演作品" />
+      </div>
+    </div>
+    <div id="slot-b" class="slide-slot">
+      <div class="photo-frame">
+        <img id="img-b" class="photo-img" alt="展演作品" />
+      </div>
+    </div>
+  </main>
+
+  <!-- 3. 初始儀式感歡迎邀請畫面 (無照片時顯示，支援拖放資料夾或點擊選取) -->
+  <section id="welcome-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-center p-6 text-center transition-opacity duration-1000">
+    <!-- 背景呼吸微光 -->
+    <div class="welcome-aura absolute w-[60vw] h-[60vw] max-w-[540px] max-h-[540px] rounded-full bg-gradient-to-tr from-amber-500/15 via-slate-400/10 to-indigo-400/15 blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 max-w-lg w-full flex flex-col items-center">
+      <span class="text-xs tracking-[0.35em] uppercase text-zinc-400 mb-4">Private Exhibition &amp; Cinema</span>
+      <h1 class="font-serif-editorial text-3xl sm:text-5xl font-light tracking-wider text-zinc-100 mb-4">
+        Lumina 光影展間
+      </h1>
+      <p class="text-sm sm:text-base text-zinc-400 font-light leading-relaxed mb-10 max-w-md">
+        選取本機照片資料夾，或將包含照片與配樂的資料夾直接拖曳至此。<br class="hidden sm:inline" />
+        在靜謐藝廊與沉浸電影放映室之間自由切換。
+      </p>
+
+      <!-- 主要操作按鈕群 -->
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
+        <button id="btn-open-folder" class="w-full sm:w-auto px-7 py-3.5 rounded-full bg-zinc-100 text-zinc-900 hover:bg-white font-medium text-sm tracking-wide transition-all duration-300 shadow-lg shadow-black/40 flex items-center justify-center gap-2.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span>開啟本機資料夾</span>
+        </button>
+
+        <button id="btn-open-files" class="w-full sm:w-auto px-6 py-3.5 rounded-full glass-pill text-zinc-200 hover:text-white hover:bg-white/10 font-normal text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>多選照片與音樂</span>
+        </button>
+
+        <button id="btn-open-google-modal" class="w-full sm:w-auto px-6 py-3.5 rounded-full glass-pill text-zinc-200 hover:text-white hover:bg-white/10 font-normal text-sm tracking-wide transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4 text-amber-200/80" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <span>Google 分享相簿</span>
+        </button>
+      </div>
+
+      <!-- 內建展示體驗入口，方便立即預覽雙模式與環境光效果 -->
+      <button id="btn-demo-mode" class="mt-8 text-xs text-zinc-500 hover:text-zinc-300 tracking-widest uppercase transition-colors duration-300 cursor-pointer">
+        先以內建光影樣本體驗雙模式 →
+      </button>
+    </div>
+
+    <!-- 拖放覆蓋提示框 -->
+    <div id="drop-zone-overlay" class="fixed inset-4 rounded-3xl border border-white/25 bg-black/70 backdrop-blur-md flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+      <p class="font-serif-editorial text-xl text-zinc-100 tracking-widest">釋放以開啟你的私人光影展間</p>
+    </div>
+  </section>
+
+  <!-- 隱藏的原生檔案選取器 (支援資料夾與跨裝置多選相容) -->
+  <input type="file" id="input-folder" webkitdirectory directory multiple class="hidden" />
+  <input type="file" id="input-files" accept="image/*,audio/*,video/mp4,.mp4,.m4v,.mov" multiple class="hidden" />
+  <input type="file" id="input-audio-only" accept="audio/*,video/mp4,.mp4,.m4v,.mov" multiple class="hidden" />
+
+  <!-- 4. 微提示浮層 (模式切換 / 曲目名稱顯示) -->
+  <div id="toast-indicator" class="px-4 py-1.5 rounded-full glass-pill text-xs tracking-widest text-zinc-200 font-light">
+    <span id="toast-text">Gallery Mode</span>
+  </div>
+
+  <!-- 5. 極簡懸浮控制列 (自動隱沒 HUD) -->
+  <div id="hud-layer" class="hud-layer hud-hidden flex flex-col justify-between p-4 sm:p-7">
+    <!-- 頂部列：標題進度、雙模式無縫切換器、全螢幕與新增素材 -->
+    <header class="flex items-center justify-between gap-2">
+      <!-- 左上：極簡張數與來源按鈕 -->
+      <div class="hud-interactive flex items-center gap-2">
+        <button id="btn-hud-folder" title="更換本機資料夾" class="glass-pill px-3.5 py-2 rounded-full text-xs text-zinc-300 hover:text-white flex items-center gap-2 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span id="photo-counter" class="tracking-wider font-mono text-[11px]">0 / 0</span>
+        </button>
+
+        <button id="btn-hud-google" title="載入 Google 分享相簿" class="glass-pill p-2 rounded-full text-zinc-300 hover:text-white transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-amber-200/85" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 中央：數位藝廊 (Gallery) ↔ 電影放映室 (Cinema) 無縫切換膠囊 -->
+      <div class="hud-interactive glass-pill p-1 rounded-full flex items-center gap-1" role="group" aria-label="觀賞模式切換">
+        <button id="btn-mode-gallery" class="mode-switch-btn active px-3.5 sm:px-4 py-1.5 rounded-full text-xs tracking-wider text-zinc-300 cursor-pointer">
+          數位藝廊
+        </button>
+        <button id="btn-mode-cinema" class="mode-switch-btn px-3.5 sm:px-4 py-1.5 rounded-full text-xs tracking-wider text-zinc-300 cursor-pointer">
+          電影放映
+        </button>
+      </div>
+
+      <!-- 右上：全螢幕切換 -->
+      <div class="hud-interactive flex items-center gap-2">
+        <button id="btn-fullscreen" title="全螢幕觀賞" class="glass-pill p-2.5 rounded-full text-zinc-300 hover:text-white transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 底部列：播放節奏控制 + 本機配樂控制 -->
+    <footer class="flex flex-col sm:flex-row items-center justify-center gap-3">
+      <!-- 播放控制膠囊 -->
+      <div class="hud-interactive glass-pill px-4 py-2 rounded-full flex items-center gap-4">
+        <!-- 隨機 / 順序切換 -->
+        <button id="btn-shuffle" title="切換順序 / 隨機播放" class="text-zinc-400 hover:text-white transition cursor-pointer p-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+          </svg>
+        </button>
+
+        <!-- 上一張 -->
+        <button id="btn-prev" title="上一張 (←)" class="text-zinc-300 hover:text-white transition cursor-pointer p-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <!-- 播放 / 暫停 -->
+        <button id="btn-play-pause" title="播放 / 暫停 (空白鍵)" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition cursor-pointer">
+          <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+          <svg id="icon-play" class="w-4 h-4 hidden ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        </button>
+
+        <!-- 下一張 -->
+        <button id="btn-next" title="下一張 (→)" class="text-zinc-300 hover:text-white transition cursor-pointer p-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+
+        <!-- 輪播停留節奏切換 -->
+        <button id="btn-tempo" title="切換每張停留時間" class="text-[11px] font-mono text-zinc-400 hover:text-white px-2 py-0.5 rounded-full border border-white/10 transition cursor-pointer">
+          8s
+        </button>
+      </div>
+
+      <!-- 本機配樂控制膠囊 -->
+      <div class="hud-interactive glass-pill px-4 py-2 rounded-full flex items-center gap-3">
+        <button id="btn-add-audio" title="選取本機音樂或 MP4 配樂" class="text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-amber-200/80" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+          <span id="audio-status-label" class="max-w-[110px] truncate text-[11px]">加入配樂</span>
+        </button>
+
+        <div id="audio-controls-group" class="hidden items-center gap-2.5 pl-2 border-l border-white/10">
+          <button id="btn-audio-mute" title="靜音切換 (M)" class="text-zinc-300 hover:text-white transition cursor-pointer">
+            <svg id="icon-vol-on" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="icon-vol-off" class="w-3.5 h-3.5 hidden text-zinc-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+          </button>
+          <input id="audio-volume-slider" type="range" min="0" max="1" step="0.02" value="0.75" class="minimal-slider w-16" aria-label="配樂音量" />
+          <button id="btn-audio-next" title="下一首配樂" class="text-zinc-400 hover:text-white transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 6. Google 分享相簿極簡玻璃擬態浮層 -->
+  <div id="google-album-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-5 bg-black/75 backdrop-blur-md transition-opacity duration-300">
+    <div class="glass-pill w-full max-w-lg rounded-3xl p-6 sm:p-8 text-zinc-100 relative shadow-2xl border border-white/15">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-[11px] tracking-[0.25em] uppercase text-amber-200/80">Cloud Exhibition</span>
+        <button id="btn-close-google-modal" class="text-zinc-400 hover:text-white p-1 transition cursor-pointer" aria-label="關閉">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <h2 class="font-serif-editorial text-2xl font-light tracking-wide mb-2">連結 Google 分享相簿</h2>
+      <p class="text-xs text-zinc-400 font-light leading-relaxed mb-5">
+        貼上公開的 Google 相簿分享連結（如 <span class="text-zinc-300 font-mono">photos.app.goo.gl/...</span>），或直接貼上多行高畫質照片網址。系統將自動為每張作品萃取出高解析度版本並配上環境光暈。
+      </p>
+
+      <textarea
+        id="google-album-input"
+        rows="4"
+        placeholder="https://photos.app.goo.gl/您的相簿代碼&#10;（或貼上多行照片連結）"
+        class="w-full rounded-2xl bg-black/45 border border-white/10 focus:border-amber-200/50 focus:outline-none p-3.5 text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 font-mono leading-relaxed mb-4 resize-none"
+      ></textarea>
+
+      <!-- 進階備援提示：若遇瀏覽器跨網域限制可一鍵複製書籤擷取語法 -->
+      <details id="google-fallback-details" class="mb-5 text-xs text-zinc-400">
+        <summary class="cursor-pointer hover:text-zinc-200 transition select-none">遇到 Google 跨網域安全限制時的 3 秒快速匯入</summary>
+        <div class="mt-2.5 p-3 rounded-xl bg-white/5 border border-white/5 leading-relaxed space-y-2">
+          <p>由於 Google 相簿對外部網頁設有嚴格的跨網域防護，若直接貼短網址被擋下，請在開啟該相簿的分頁按 <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px]">F12</kbd>（或手機/iPad 另開分頁），在主控台貼上以下指令複製全部高畫質連結，再貼回上方輸入框：</p>
+          <div class="flex items-center gap-2">
+            <code id="console-snippet" class="block flex-1 truncate bg-black/50 px-2.5 py-1.5 rounded text-[10px] text-amber-200/90 font-mono">copy([...new Set([...document.querySelectorAll('img')].map(i=>i.src).filter(s=>s.includes('googleusercontent.com')&&s.length>55).map(s=>s.split('=')[0]+'=w2400'))].join('\n'))</code>
+            <button id="btn-copy-snippet" class="px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-[11px] text-zinc-200 shrink-0 cursor-pointer">複製</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="flex items-center justify-end gap-3">
+        <button id="btn-cancel-google" class="px-5 py-2.5 rounded-full text-xs text-zinc-400 hover:text-white transition cursor-pointer">
+          取消
+        </button>
+        <button id="btn-submit-google" class="px-6 py-2.5 rounded-full bg-zinc-100 hover:bg-white text-zinc-900 font-medium text-xs tracking-wide transition flex items-center gap-2 cursor-pointer">
+          <span id="google-submit-label">開始雲端策展</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隱藏的離屏畫布，用於極速萃取照片主色調 (Ambient Glow) -->
+  <canvas id="color-sampler-canvas" width="32" height="32" class="hidden"></canvas>
+
+  <script>
+    /**
+     * Lumina 核心播放引擎
+     * 整合：本機資料夾與多選檔案分流、記憶體安全 URL 管理、
+     * 雙緩衝照片轉場、環境光暈即時取色、Gallery / Cinema 1.5s 柔和過渡、本機配樂平滑淡入淡出。
+     */
+    (() => {
+      // 支援的檔案副檔名過濾（配樂支援常見音訊格式及 MP4 等影音容器內嵌音軌）
+      const IMAGE_EXTS = /\.(jpe?g|png|webp|gif|avif|bmp|heic)$/i;
+      const AUDIO_EXTS = /\.(mp3|m4a|wav|ogg|flac|aac|mp4|m4v|mov)$/i;
+
+      // 應用程式狀態
+      const state = {
+        mode: 'gallery',          // 'gallery' | 'cinema'
+        photos: [],               // { name, url, isDemo, colors?: [c1, c2] }
+        playOrder: [],            // 索引陣列
+        orderCursor: 0,           // 目前在 playOrder 中的位置
+        activeSlot: 'a',          // 'a' | 'b'
+        isPlaying: true,
+        isShuffle: false,
+        tempos: [4000, 6000, 8000, 12000],
+        tempoIndex: 2,            // 預設 8 秒
+        slideTimer: null,
+        hudTimer: null,
+        toastTimer: null,
+        // 音訊狀態
+        audios: [],               // { name, url }
+        audioIndex: 0,
+        audioElement: new Audio(),
+        userVolume: 0.75,
+        isMuted: false,
+        volumeFadeFrame: null
+      };
+
+      // DOM 參照
+      const dom = {
+        body: document.body,
+        orbPrimary: document.getElementById('orb-primary'),
+        orbSecondary: document.getElementById('orb-secondary'),
+        slotA: document.getElementById('slot-a'),
+        slotB: document.getElementById('slot-b'),
+        imgA: document.getElementById('img-a'),
+        imgB: document.getElementById('img-b'),
+        welcomeScreen: document.getElementById('welcome-screen'),
+        dropZoneOverlay: document.getElementById('drop-zone-overlay'),
+        hudLayer: document.getElementById('hud-layer'),
+        toastIndicator: document.getElementById('toast-indicator'),
+        toastText: document.getElementById('toast-text'),
+        photoCounter: document.getElementById('photo-counter'),
+        btnModeGallery: document.getElementById('btn-mode-gallery'),
+        btnModeCinema: document.getElementById('btn-mode-cinema'),
+        btnPlayPause: document.getElementById('btn-play-pause'),
+        iconPlay: document.getElementById('icon-play'),
+        iconPause: document.getElementById('icon-pause'),
+        btnShuffle: document.getElementById('btn-shuffle'),
+        btnTempo: document.getElementById('btn-tempo'),
+        audioStatusLabel: document.getElementById('audio-status-label'),
+        audioControlsGroup: document.getElementById('audio-controls-group'),
+        audioVolumeSlider: document.getElementById('audio-volume-slider'),
+        iconVolOn: document.getElementById('icon-vol-on'),
+        iconVolOff: document.getElementById('icon-vol-off'),
+        samplerCanvas: document.getElementById('color-sampler-canvas'),
+        inputFolder: document.getElementById('input-folder'),
+        inputFiles: document.getElementById('input-files'),
+        inputAudioOnly: document.getElementById('input-audio-only')
+      };
+
+      const samplerCtx = dom.samplerCanvas.getContext('2d', { willReadFrequently: true });
+
+      /* =========================================
+         1. 微提示系統 (取代任何生硬彈窗)
+         ========================================= */
+      function showToast(message, duration = 2600) {
+        dom.toastText.textContent = message;
+        dom.toastIndicator.classList.add('visible');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          dom.toastIndicator.classList.remove('visible');
+        }, duration);
+      }
+
+      /* =========================================
+         2. 雙模式無縫切換 (Gallery ↔ Cinema)
+         ========================================= */
+      function setMode(newMode) {
+        if (state.mode === newMode) return;
+        state.mode = newMode;
+
+        if (newMode === 'cinema') {
+          dom.body.classList.remove('mode-gallery');
+          dom.body.classList.add('mode-cinema');
+          dom.btnModeCinema.classList.add('active');
+          dom.btnModeGallery.classList.remove('active');
+          showToast('電影放映模式 — 場燈漸暗');
+        } else {
+          dom.body.classList.remove('mode-cinema');
+          dom.body.classList.add('mode-gallery');
+          dom.btnModeGallery.classList.add('active');
+          dom.btnModeCinema.classList.remove('active');
+          showToast('數位藝廊模式 — 空間光暈');
+        }
+
+        // 同步調整配樂音量層次（藝廊模式輕柔 55%，電影模式飽滿 100%）
+        syncAudioTargetVolume(1400);
+
+        // 切換模式時重新啟動當前照片的鏡頭動態
+        applyKenBurnsToActive();
+      }
+
+      /* =========================================
+         3. 環境光暈主色調萃取 (Ambient Glow Sampler)
+         ========================================= */
+      function extractAmbientColors(imgEl) {
+        try {
+          samplerCtx.clearRect(0, 0, 32, 32);
+          samplerCtx.drawImage(imgEl, 0, 0, 32, 32);
+          const { data } = samplerCtx.getImageData(0, 0, 32, 32);
+
+          let r1 = 0, g1 = 0, b1 = 0, c1 = 0;
+          let r2 = 0, g2 = 0, b2 = 0, c2 = 0;
+
+          // 分上下兩區取樣，形成自然垂直光影漸層
+          for (let y = 0; y < 32; y++) {
+            for (let x = 0; x < 32; x++) {
+              const idx = (y * 32 + x) * 4;
+              const r = data[idx];
+              const g = data[idx + 1];
+              const b = data[idx + 2];
+
+              if (y < 16) {
+                r1 += r; g1 += g; b1 += b; c1++;
+              } else {
+                r2 += r; g2 += g; b2 += b; c2++;
+              }
+            }
+          }
+
+          // 適度壓低亮度與飽和度，避免背景光暈搶走照片焦點
+          const toneDown = (val) => Math.round(val * 0.62);
+          const color1 = `rgb(${toneDown(r1 / c1)}, ${toneDown(g1 / c1)}, ${toneDown(b1 / c1)})`;
+          const color2 = `rgb(${toneDown(r2 / c2)}, ${toneDown(g2 / c2)}, ${toneDown(b2 / c2)})`;
+          return [color1, color2];
+        } catch (err) {
+          // 遠端圖片若受 CORS 限制無法讀取像素，優雅回退至溫潤藝廊氛圍色票
+          const fallbackPalettes = [
+            ['#2d333f', '#1d222b'],
+            ['#3a2c32', '#231b1f'],
+            ['#263532', '#182220'],
+            ['#383127', '#221e18']
+          ];
+          return fallbackPalettes[Math.floor(Math.random() * fallbackPalettes.length)];
+        }
+      }
+
+      function updateAmbientOrbs(colors) {
+        if (!colors || colors.length < 2) return;
+        dom.orbPrimary.style.backgroundColor = colors[0];
+        dom.orbSecondary.style.backgroundColor = colors[1];
+      }
+
+      /* =========================================
+         4. 照片播放與雙緩衝平滑轉場
+         ========================================= */
+      function buildPlayOrder() {
+        const count = state.photos.length;
+        const indices = Array.from({ length: count }, (_, i) => i);
+        if (state.isShuffle && count > 1) {
+          for (let i = count - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [indices[i], indices[j]] = [indices[j], indices[i]];
+          }
+        }
+        state.playOrder = indices;
+        state.orderCursor = 0;
+      }
+
+      function applyKenBurnsToActive() {
+        const activeImg = state.activeSlot === 'a' ? dom.imgA : dom.imgB;
+        activeImg.classList.remove('ken-burns-active');
+        // 強制重繪以重新觸發 CSS 緩慢推鏡過渡
+        void activeImg.offsetWidth;
+
+        // 電影模式推拉幅度稍具戲劇張力，藝廊模式則極為克制呼吸
+        const range = state.mode === 'cinema' ? 1.8 : 0.7;
+        const offsetX = ((Math.random() - 0.5) * 2 * range).toFixed(2) + '%';
+        const offsetY = ((Math.random() - 0.5) * 2 * range).toFixed(2) + '%';
+        activeImg.style.setProperty('--kb-x', offsetX);
+        activeImg.style.setProperty('--kb-y', offsetY);
+
+        requestAnimationFrame(() => {
+          activeImg.classList.add('ken-burns-active');
+        });
+      }
+
+      function showPhotoAtCursor(cursorIndex) {
+        if (state.photos.length === 0) return;
+        const total = state.playOrder.length;
+        state.orderCursor = ((cursorIndex % total) + total) % total;
+
+        const photoIndex = state.playOrder[state.orderCursor];
+        const photoItem = state.photos[photoIndex];
+
+        const nextSlotName = state.activeSlot === 'a' ? 'b' : 'a';
+        const incomingSlot = nextSlotName === 'a' ? dom.slotA : dom.slotB;
+        const outgoingSlot = state.activeSlot === 'a' ? dom.slotA : dom.slotB;
+        const incomingImg = nextSlotName === 'a' ? dom.imgA : dom.imgB;
+
+        // 預先準備圖片，載入完成後再執行無縫淡入
+        const loader = new Image();
+        loader.onload = () => {
+          if (!photoItem.colors) {
+            photoItem.colors = extractAmbientColors(loader);
+          }
+
+          incomingImg.src = photoItem.url;
+          incomingImg.classList.remove('ken-burns-active');
+
+          // 同步漸變環境光暈
+          updateAmbientOrbs(photoItem.colors);
+
+          // 切換雙緩衝插槽狀態
+          outgoingSlot.classList.remove('is-active');
+          outgoingSlot.classList.add('is-exiting');
+          incomingSlot.classList.remove('is-exiting');
+          incomingSlot.classList.add('is-active');
+
+          state.activeSlot = nextSlotName;
+          dom.photoCounter.textContent = `${state.orderCursor + 1} / ${total}`;
+
+          // 啟動微幅鏡頭推進
+          applyKenBurnsToActive();
+          preloadUpcoming();
+        };
+
+        loader.onerror = () => {
+          // 若遇到損毀檔案則優雅跳過下一張
+          if (total > 1) {
+            showPhotoAtCursor(state.orderCursor + 1);
+          }
+        };
+
+        loader.src = photoItem.url;
+      }
+
+      function preloadUpcoming() {
+        if (state.playOrder.length <= 1) return;
+        const nextIdx = state.playOrder[(state.orderCursor + 1) % state.playOrder.length];
+        const nextPhoto = state.photos[nextIdx];
+        if (nextPhoto && !nextPhoto.preloaded) {
+          const img = new Image();
+          img.src = nextPhoto.url;
+          nextPhoto.preloaded = true;
+        }
+      }
+
+      function resetSlideTimer() {
+        clearInterval(state.slideTimer);
+        if (state.isPlaying && state.photos.length > 1) {
+          const interval = state.tempos[state.tempoIndex];
+          state.slideTimer = setInterval(() => {
+            showPhotoAtCursor(state.orderCursor + 1);
+          }, interval);
+        }
+      }
+
+      function togglePlayPause() {
+        if (state.photos.length === 0) return;
+        state.isPlaying = !state.isPlaying;
+        dom.iconPause.classList.toggle('hidden', !state.isPlaying);
+        dom.iconPlay.classList.toggle('hidden', state.isPlaying);
+        resetSlideTimer();
+        showToast(state.isPlaying ? '繼續播放' : '已暫停於當前畫面', 1800);
+      }
+
+      /* =========================================
+         5. 本機檔案讀取與智慧分流 (照片 + 音樂)
+         ========================================= */
+      function revokePreviousPhotos() {
+        state.photos.forEach((p) => {
+          if (!p.isDemo && !p.isRemote && p.url) URL.revokeObjectURL(p.url);
+        });
+      }
+
+      function revokePreviousAudios() {
+        state.audios.forEach((a) => {
+          if (a.url) URL.revokeObjectURL(a.url);
+        });
+      }
+
+      function ingestFileList(fileList, audioOnly = false) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        const imageFiles = [];
+        const audioFiles = [];
+
+        files.forEach((file) => {
+          if (!audioOnly && (file.type.startsWith('image/') || IMAGE_EXTS.test(file.name))) {
+            imageFiles.push(file);
+          } else if (
+            file.type.startsWith('audio/') ||
+            file.type === 'video/mp4' ||
+            AUDIO_EXTS.test(file.name)
+          ) {
+            audioFiles.push(file);
+          }
+        });
+
+        // 依檔名自然排序，保留旅遊或活動故事線
+        const naturalSort = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+        imageFiles.sort(naturalSort);
+        audioFiles.sort(naturalSort);
+
+        if (imageFiles.length > 0) {
+          revokePreviousPhotos();
+          state.photos = imageFiles.map((file) => ({
+            name: file.name,
+            url: URL.createObjectURL(file),
+            isDemo: false
+          }));
+
+          // 淡出歡迎邀請畫面
+          dom.welcomeScreen.style.opacity = '0';
+          dom.welcomeScreen.style.pointerEvents = 'none';
+
+          buildPlayOrder();
+          showPhotoAtCursor(0);
+          resetSlideTimer();
+          revealHudTemporarily();
+        }
+
+        if (audioFiles.length > 0) {
+          revokePreviousAudios();
+          state.audios = audioFiles.map((file) => ({
+            name: file.name.replace(/\.[^/.]+$/, ''),
+            url: URL.createObjectURL(file)
+          }));
+          state.audioIndex = 0;
+          setupAudioUI();
+          playAudioTrack(0);
+        } else if (imageFiles.length > 0) {
+          showToast(`已載入 ${imageFiles.length} 張作品`);
+        } else {
+          showToast('未偵測到支援的照片或音樂檔案');
+        }
+      }
+
+      /* =========================================
+         6. 本機配樂引擎 (平滑淡入淡出 & 模式音量連動)
+         ========================================= */
+      function getTargetAudioVolume() {
+        if (state.isMuted || state.audios.length === 0) return 0;
+        // 藝廊模式維持輕柔空間背景音量 (55%)，電影模式提升包覆感 (100%)
+        const modeMultiplier = state.mode === 'cinema' ? 1.0 : 0.55;
+        return Math.min(1, Math.max(0, state.userVolume * modeMultiplier));
+      }
+
+      function syncAudioTargetVolume(durationMs = 1000) {
+        if (state.audios.length === 0) return;
+        cancelAnimationFrame(state.volumeFadeFrame);
+
+        const startVol = state.audioElement.volume;
+        const targetVol = getTargetAudioVolume();
+        const startTime = performance.now();
+
+        function step(now) {
+          const progress = Math.min(1, (now - startTime) / durationMs);
+          // 使用緩動曲線讓音量變化如呼吸般自然
+          const eased = 1 - Math.pow(1 - progress, 3);
+          state.audioElement.volume = startVol + (targetVol - startVol) * eased;
+          if (progress < 1) {
+            state.volumeFadeFrame = requestAnimationFrame(step);
+          }
+        }
+
+        state.volumeFadeFrame = requestAnimationFrame(step);
+      }
+
+      function setupAudioUI() {
+        dom.audioControlsGroup.classList.remove('hidden');
+        dom.audioControlsGroup.classList.add('flex');
+      }
+
+      function playAudioTrack(index) {
+        if (state.audios.length === 0) return;
+        state.audioIndex = ((index % state.audios.length) + state.audios.length) % state.audios.length;
+        const track = state.audios[state.audioIndex];
+
+        state.audioElement.src = track.url;
+        state.audioElement.volume = 0;
+        state.audioElement
+          .play()
+          .then(() => {
+            dom.audioStatusLabel.textContent = track.name;
+            showToast(`♪ ${track.name}`, 3000);
+            syncAudioTargetVolume(1800);
+          })
+          .catch(() => {
+            dom.audioStatusLabel.textContent = '輕觸以啟用音樂';
+          });
+      }
+
+      state.audioElement.addEventListener('ended', () => {
+        playAudioTrack(state.audioIndex + 1);
+      });
+
+      /* =========================================
+         7. 內建光影樣本產生器 (免檔案立即體驗雙模式)
+         ========================================= */
+      function loadBuiltInDemo() {
+        const palettes = [
+          { title: '暮色海岸', c1: '#1e293b', c2: '#7c2d12', accent: '#f59e0b' },
+          { title: '霧林晨光', c1: '#142621', c2: '#2d3a3a', accent: '#6ee7b7' },
+          { title: '靜謐美術館', c1: '#27272a', c2: '#3f3f46', accent: '#e4e4e7' },
+          { title: '午夜藍調', c1: '#0f172a', c2: '#311042', accent: '#818cf8' }
+        ];
+
+        revokePreviousPhotos();
+        state.photos = palettes.map((p, idx) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1600;
+          canvas.height = idx % 2 === 0 ? 1060 : 1200; // 交錯橫幅與直幅構圖
+          const ctx = canvas.getContext('2d');
+
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+          grad.addColorStop(0, p.c1);
+          grad.addColorStop(1, p.c2);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // 繪製柔和光影幾何層次
+          const orb = ctx.createRadialGradient(
+            canvas.width * 0.62,
+            canvas.height * 0.38,
+            40,
+            canvas.width * 0.62,
+            canvas.height * 0.38,
+            canvas.width * 0.55
+          );
+          orb.addColorStop(0, p.accent + '66');
+          orb.addColorStop(1, 'transparent');
+          ctx.fillStyle = orb;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          return {
+            name: p.title,
+            url: canvas.toDataURL('image/jpeg', 0.92),
+            isDemo: true,
+            colors: [p.c1, p.c2]
+          };
+        });
+
+        dom.welcomeScreen.style.opacity = '0';
+        dom.welcomeScreen.style.pointerEvents = 'none';
+        buildPlayOrder();
+        showPhotoAtCursor(0);
+        resetSlideTimer();
+        revealHudTemporarily();
+        showToast('已載入光影樣本 — 可試著切換「電影放映」模式');
+      }
+
+      /* =========================================
+         7B. Google 分享相簿與雲端連結解析引擎
+         ========================================= */
+      const googleModal = document.getElementById('google-album-modal');
+      const googleInput = document.getElementById('google-album-input');
+      const googleSubmitBtn = document.getElementById('btn-submit-google');
+      const googleSubmitLabel = document.getElementById('google-submit-label');
+
+      function openGoogleModal() {
+        googleModal.classList.remove('hidden');
+        googleModal.classList.add('flex');
+        setTimeout(() => googleInput.focus(), 80);
+      }
+
+      function closeGoogleModal() {
+        googleModal.classList.add('hidden');
+        googleModal.classList.remove('flex');
+      }
+
+      // 將 Google 相簿縮圖連結標準化為高畫質展示尺寸 (=w2400)
+      function normalizeGooglePhotoUrl(rawUrl) {
+        const clean = rawUrl.trim().replace(/\\u003d/g, '=').replace(/\\u0026/g, '&');
+        if (clean.includes('googleusercontent.com')) {
+          const base = clean.split('=')[0];
+          return `${base}=w2400`;
+        }
+        return clean;
+      }
+
+      // 從 Google 分享相簿 HTML 文本中萃取所有獨立照片資源網址
+      function extractPhotoUrlsFromHtml(htmlText) {
+        if (!htmlText) return [];
+        // 還原 HTML 跳脫字元（如 \u003d、\/）
+        const unescaped = htmlText
+          .replace(/\\u003d/gi, '=')
+          .replace(/\\u0026/gi, '&')
+          .replace(/\\\//g, '/');
+
+        // 支援最新版 Google 相簿 /pw/AP1Gcz... 與傳統路徑格式
+        const regex = /https:\/\/lh3\.googleusercontent\.com\/(?:pw\/)?[a-zA-Z0-9_\-\.]+/g;
+        const matches = unescaped.match(regex) || [];
+        const uniqueBases = new Set();
+
+        matches.forEach((url) => {
+          // 過濾掉使用者頭像 (/a/) 與極短的系統縮圖，保留相簿照片主體
+          if (url.length > 54 && !url.includes('/a/') && !url.includes('/og/')) {
+            uniqueBases.add(normalizeGooglePhotoUrl(url));
+          }
+        });
+
+        return Array.from(uniqueBases);
+      }
+
+      async function fetchGoogleSharedAlbum(albumUrl) {
+        // 透過多個支援自動跟隨 302 轉址的公開 CORS 轉發節點嘗試讀取相簿原始碼
+        const proxies = [
+          {
+            url: `https://corsproxy.io/?url=${encodeURIComponent(albumUrl)}`,
+            parse: async (res) => await res.text()
+          },
+          {
+            url: `https://api.allorigins.win/get?url=${encodeURIComponent(albumUrl)}`,
+            parse: async (res) => {
+              const json = await res.json();
+              return json?.contents || '';
+            }
+          },
+          {
+            url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(albumUrl)}`,
+            parse: async (res) => await res.text()
+          }
+        ];
+
+        for (const proxy of proxies) {
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000);
+            const res = await fetch(proxy.url, { signal: controller.signal });
+            clearTimeout(timeoutId);
+
+            if (!res.ok) continue;
+            const html = await proxy.parse(res);
+            const urls = extractPhotoUrlsFromHtml(html);
+            if (urls.length > 0) return urls;
+          } catch (e) {
+            // 當前代理超時或被擋，自動切換下一個備援節點
+          }
+        }
+        return [];
+      }
+
+      async function handleGoogleAlbumImport() {
+        const rawText = googleInput.value.trim();
+        if (!rawText) {
+          showToast('請先貼上 Google 分享相簿連結或圖片網址');
+          return;
+        }
+
+        googleSubmitBtn.disabled = true;
+        googleSubmitLabel.textContent = '正在連線策展...';
+
+        try {
+          const lines = rawText.split(/\s+/).map((s) => s.trim()).filter(Boolean);
+          let resolvedUrls = [];
+
+          // 判斷是否為 Google 分享相簿短網址或完整分享連結
+          const albumLink = lines.find((l) => /photos\.(app\.goo\.gl|google\.com\/share)/i.test(l));
+
+          if (albumLink) {
+            resolvedUrls = await fetchGoogleSharedAlbum(albumLink);
+          } else {
+            // 直接處理多行圖片網址清單
+            resolvedUrls = lines
+              .filter((l) => /^https?:\/\//i.test(l))
+              .map(normalizeGooglePhotoUrl);
+          }
+
+          if (resolvedUrls.length === 0) {
+            const fallbackDetails = document.getElementById('google-fallback-details');
+            if (fallbackDetails) fallbackDetails.open = true;
+            showToast('Google 阻擋了直接抓取，請使用下方 3 秒指令匯入', 4500);
+            return;
+          }
+
+          revokePreviousPhotos();
+          state.photos = resolvedUrls.map((url, idx) => ({
+            name: `Cloud Photo ${idx + 1}`,
+            url,
+            isDemo: false,
+            isRemote: true
+          }));
+
+          dom.welcomeScreen.style.opacity = '0';
+          dom.welcomeScreen.style.pointerEvents = 'none';
+          closeGoogleModal();
+
+          buildPlayOrder();
+          showPhotoAtCursor(0);
+          resetSlideTimer();
+          revealHudTemporarily();
+          showToast(`已連結雲端相簿，共 ${resolvedUrls.length} 張作品`);
+        } finally {
+          googleSubmitBtn.disabled = false;
+          googleSubmitLabel.textContent = '開始雲端策展';
+        }
+      }
+
+      /* =========================================
+         8. 自動隱沒 HUD 與跨裝置觸控/鍵盤互動
+         ========================================= */
+      function revealHudTemporarily() {
+        if (state.photos.length === 0) return;
+        dom.hudLayer.classList.remove('hud-hidden');
+        dom.body.style.cursor = 'default';
+        clearTimeout(state.hudTimer);
+        state.hudTimer = setTimeout(() => {
+          dom.hudLayer.classList.add('hud-hidden');
+          dom.body.style.cursor = 'none';
+        }, 3200);
+      }
+
+      // 滑鼠移動或輕觸畫面喚出極簡控制列
+      ['mousemove', 'touchstart', 'click'].forEach((evt) => {
+        window.addEventListener(evt, revealHudTemporarily, { passive: true });
+      });
+
+      // 支援 iPad / 觸控螢幕左右滑動切換照片
+      let touchStartX = 0;
+      let touchStartY = 0;
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (state.photos.length === 0 || e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) {
+            showPhotoAtCursor(state.orderCursor + 1);
+          } else {
+            showPhotoAtCursor(state.orderCursor - 1);
+          }
+          resetSlideTimer();
+        }
+      }, { passive: true });
+
+      // 鍵盤與電視遙控器友善快捷鍵
+      window.addEventListener('keydown', (e) => {
+        if (state.photos.length === 0) return;
+        revealHudTemporarily();
+
+        switch (e.key) {
+          case 'ArrowRight':
+            showPhotoAtCursor(state.orderCursor + 1);
+            resetSlideTimer();
+            break;
+          case 'ArrowLeft':
+            showPhotoAtCursor(state.orderCursor - 1);
+            resetSlideTimer();
+            break;
+          case ' ':
+            e.preventDefault();
+            togglePlayPause();
+            break;
+          case 'c':
+          case 'C':
+            setMode(state.mode === 'gallery' ? 'cinema' : 'gallery');
+            break;
+          case 'm':
+          case 'M':
+            toggleMute();
+            break;
+          case 'f':
+          case 'F':
+            toggleFullscreen();
+            break;
+        }
+      });
+
+      // 拖放資料夾或檔案直接開演
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dom.dropZoneOverlay.style.opacity = '1';
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget === null) {
+          dom.dropZoneOverlay.style.opacity = '0';
+        }
+      });
+
+      window.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dom.dropZoneOverlay.style.opacity = '0';
+
+        // 支援直接拖入整個資料夾 (webkitGetAsEntry 遞迴讀取)
+        const items = e.dataTransfer?.items;
+        if (items && items.length > 0 && items[0].webkitGetAsEntry) {
+          const collectedFiles = [];
+          const traverseEntry = (entry) => new Promise((resolve) => {
+            if (!entry) return resolve();
+            if (entry.isFile) {
+              entry.file((file) => {
+                collectedFiles.push(file);
+                resolve();
+              }, () => resolve());
+            } else if (entry.isDirectory) {
+              const reader = entry.createReader();
+              const readBatch = () => {
+                reader.readEntries(async (entries) => {
+                  if (!entries.length) return resolve();
+                  for (const sub of entries) {
+                    await traverseEntry(sub);
+                  }
+                  readBatch();
+                }, () => resolve());
+              };
+              readBatch();
+            } else {
+              resolve();
+            }
+          });
+
+          for (const item of items) {
+            const entry = item.webkitGetAsEntry();
+            if (entry) await traverseEntry(entry);
+          }
+
+          if (collectedFiles.length > 0) {
+            ingestFileList(collectedFiles);
+            return;
+          }
+        }
+
+        if (e.dataTransfer?.files?.length) {
+          ingestFileList(e.dataTransfer.files);
+        }
+      });
+
+      /* =========================================
+         9. 按鈕事件綁定
+         ========================================= */
+      document.getElementById('btn-open-folder').addEventListener('click', () => dom.inputFolder.click());
+      document.getElementById('btn-hud-folder').addEventListener('click', () => dom.inputFolder.click());
+      document.getElementById('btn-open-files').addEventListener('click', () => dom.inputFiles.click());
+      document.getElementById('btn-open-google-modal').addEventListener('click', openGoogleModal);
+      document.getElementById('btn-hud-google').addEventListener('click', openGoogleModal);
+      document.getElementById('btn-close-google-modal').addEventListener('click', closeGoogleModal);
+      document.getElementById('btn-cancel-google').addEventListener('click', closeGoogleModal);
+      document.getElementById('btn-submit-google').addEventListener('click', handleGoogleAlbumImport);
+
+      document.getElementById('btn-copy-snippet').addEventListener('click', () => {
+        const text = document.getElementById('console-snippet').textContent;
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast('已複製擷取指令');
+      });
+
+      document.getElementById('btn-add-audio').addEventListener('click', () => dom.inputAudioOnly.click());
+      document.getElementById('btn-demo-mode').addEventListener('click', loadBuiltInDemo);
+
+      dom.inputFolder.addEventListener('change', (e) => {
+        ingestFileList(e.target.files);
+        e.target.value = '';
+      });
+
+      dom.inputFiles.addEventListener('change', (e) => {
+        ingestFileList(e.target.files);
+        e.target.value = '';
+      });
+
+      dom.inputAudioOnly.addEventListener('change', (e) => {
+        ingestFileList(e.target.files, true);
+        e.target.value = '';
+      });
+
+      dom.btnModeGallery.addEventListener('click', () => setMode('gallery'));
+      dom.btnModeCinema.addEventListener('click', () => setMode('cinema'));
+      dom.btnPlayPause.addEventListener('click', togglePlayPause);
+
+      document.getElementById('btn-prev').addEventListener('click', () => {
+        showPhotoAtCursor(state.orderCursor - 1);
+        resetSlideTimer();
+      });
+
+      document.getElementById('btn-next').addEventListener('click', () => {
+        showPhotoAtCursor(state.orderCursor + 1);
+        resetSlideTimer();
+      });
+
+      dom.btnShuffle.addEventListener('click', () => {
+        state.isShuffle = !state.isShuffle;
+        dom.btnShuffle.classList.toggle('text-amber-200', state.isShuffle);
+        dom.btnShuffle.classList.toggle('text-zinc-400', !state.isShuffle);
+        buildPlayOrder();
+        showPhotoAtCursor(0);
+        resetSlideTimer();
+        showToast(state.isShuffle ? '隨機策展順序' : '依原資料夾順序');
+      });
+
+      dom.btnTempo.addEventListener('click', () => {
+        state.tempoIndex = (state.tempoIndex + 1) % state.tempos.length;
+        const sec = state.tempos[state.tempoIndex] / 1000;
+        dom.btnTempo.textContent = `${sec}s`;
+        resetSlideTimer();
+        showToast(`每張停留節奏：${sec} 秒`);
+      });
+
+      function toggleMute() {
+        if (state.audios.length === 0) return;
+        state.isMuted = !state.isMuted;
+        dom.iconVolOn.classList.toggle('hidden', state.isMuted);
+        dom.iconVolOff.classList.toggle('hidden', !state.isMuted);
+        syncAudioTargetVolume(500);
+      }
+
+      document.getElementById('btn-audio-mute').addEventListener('click', toggleMute);
+
+      dom.audioVolumeSlider.addEventListener('input', (e) => {
+        state.userVolume = parseFloat(e.target.value);
+        if (state.isMuted && state.userVolume > 0) {
+          state.isMuted = false;
+          dom.iconVolOn.classList.remove('hidden');
+          dom.iconVolOff.classList.add('hidden');
+        }
+        syncAudioTargetVolume(150);
+      });
+
+      document.getElementById('btn-audio-next').addEventListener('click', () => {
+        playAudioTrack(state.audioIndex + 1);
+      });
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      document.getElementById('btn-fullscreen').addEventListener('click', toggleFullscreen);
+    })();
+  </script>
+</body>
+</html>

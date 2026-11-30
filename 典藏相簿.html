@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="editorial">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>L'Atelier — 典藏級翻頁攝影集</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入高質感襯線字體：英文 Cormorant Garamond 與 繁體中文 Noto Serif TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- 引入 StPageFlip 擬真 3D 翻頁引擎 -->
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+    <!-- 引入 Tone.js 用於合成極輕微的擬真紙張翻頁音效 (無需外部音檔) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        /* ==========================================================================
+           1. 主題設計變數 (CSS Variables) - 三種高尚典雅風格無縫切換
+           ========================================================================== */
+        :root, [data-theme="editorial"] {
+            /* 預設：古典文學誌 (Classic Editorial) */
+            --bg-desk: #23201d;
+            --bg-desk-gradient: radial-gradient(circle at center, #332e29 0%, #181614 100%);
+            --page-bg: #f6f2e9;
+            --page-bg-edge: #e6dfd1;
+            --page-text: #2c2723;
+            --page-muted: #787067;
+            --accent-color: #9e7b4f;
+            --border-hairline: rgba(44, 39, 35, 0.16);
+            --cover-bg: #1e2d27; /* 深墨綠精裝布紋感 */
+            --cover-text: #e3c998; /* 燙金字體 */
+            --cover-border: rgba(227, 201, 152, 0.45);
+            --shadow-book: 0 28px 65px rgba(0, 0, 0, 0.65), 0 8px 20px rgba(0, 0, 0, 0.4);
+            --paper-noise-opacity: 0.035;
+        }
+
+        [data-theme="gallery"] {
+            /* 切換：美術館典藏 (Gallery Minimalism) */
+            --bg-desk: #e4e4e2;
+            --bg-desk-gradient: radial-gradient(circle at center, #efefed 0%, #d4d4d1 100%);
+            --page-bg: #ffffff;
+            --page-bg-edge: #f2f2f0;
+            --page-text: #1a1a1a;
+            --page-muted: #828282;
+            --accent-color: #4a4a4a;
+            --border-hairline: rgba(0, 0, 0, 0.09);
+            --cover-bg: #f7f7f5; /* 純白無酸卡紙精裝 */
+            --cover-text: #1a1a1a;
+            --cover-border: rgba(0, 0, 0, 0.2);
+            --shadow-book: 0 25px 50px rgba(0, 0, 0, 0.15), 0 5px 15px rgba(0, 0, 0, 0.08);
+            --paper-noise-opacity: 0.015;
+        }
+
+        [data-theme="nocturne"] {
+            /* 切換：暗夜奢華 (Nocturne Luxury) */
+            --bg-desk: #0d0d0f;
+            --bg-desk-gradient: radial-gradient(circle at center, #1a1a1f 0%, #070708 100%);
+            --page-bg: #18181b;
+            --page-bg-edge: #111113;
+            --page-text: #e4dfd5;
+            --page-muted: #8a847a;
+            --accent-color: #c9a96e;
+            --border-hairline: rgba(228, 223, 213, 0.14);
+            --cover-bg: #101012; /* 曜石黑絲絨精裝 */
+            --cover-text: #d4b475; /* 香檳金燙印 */
+            --cover-border: rgba(212, 180, 117, 0.35);
+            --shadow-book: 0 30px 70px rgba(0, 0, 0, 0.85), 0 0 30px rgba(201, 169, 110, 0.06);
+            --paper-noise-opacity: 0.03;
+        }
+
+        /* ==========================================================================
+           2. 基礎排版與紙張肌理特效
+           ========================================================================== */
+        body {
+            font-family: 'Cormorant Garamond', 'Noto Serif TC', Georgia, serif;
+            background: var(--bg-desk-gradient);
+            color: var(--page-text);
+            transition: background 0.6s ease, color 0.6s ease;
+            overflow: hidden;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 模擬高級美術紙的細微纖維顆粒質感 */
+        .paper-texture {
+            background-color: var(--page-bg);
+            background-image: 
+                radial-gradient(rgba(0,0,0, var(--paper-noise-opacity)) 1px, transparent 0),
+                radial-gradient(rgba(0,0,0, var(--paper-noise-opacity)) 1px, transparent 0);
+            background-size: 24px 24px;
+            background-position: 0 0, 12px 12px;
+            color: var(--page-text);
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        /* 書頁中央書溝 (Gutter) 擬真立體陰影 */
+        .page-left-shadow {
+            background: linear-gradient(to right, 
+                rgba(0,0,0,0.03) 0%, 
+                transparent 6%, 
+                transparent 90%, 
+                rgba(0,0,0,0.08) 97%, 
+                rgba(0,0,0,0.18) 100%);
+        }
+
+        .page-right-shadow {
+            background: linear-gradient(to left, 
+                rgba(0,0,0,0.03) 0%, 
+                transparent 6%, 
+                transparent 90%, 
+                rgba(0,0,0,0.07) 97%, 
+                rgba(0,0,0,0.15) 100%);
+        }
+
+        /* 覆蓋於跨頁照片之上的立體書溝陰影遮罩，消除貼紙浮貼感 */
+        .gutter-overlay-left {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 48px;
+            pointer-events: none;
+            z-index: 15;
+            background: linear-gradient(to right,
+                rgba(0, 0, 0, 0) 0%,
+                rgba(0, 0, 0, 0.04) 45%,
+                rgba(0, 0, 0, 0.14) 82%,
+                rgba(0, 0, 0, 0.28) 100%
+            );
+        }
+
+        .gutter-overlay-right {
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 48px;
+            pointer-events: none;
+            z-index: 15;
+            background: linear-gradient(to left,
+                rgba(0, 0, 0, 0) 0%,
+                rgba(0, 0, 0, 0.03) 45%,
+                rgba(0, 0, 0, 0.11) 82%,
+                rgba(0, 0, 0, 0.22) 100%
+            );
+            box-shadow: inset 6px 0 12px -6px rgba(255, 255, 255, 0.18);
+        }
+
+        /* 精裝硬殼封面質感 */
+        .hardcover-surface {
+            background-color: var(--cover-bg);
+            color: var(--cover-text);
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(255, 255, 255, 0.015) 0px,
+                rgba(255, 255, 255, 0.015) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.35);
+            transition: all 0.5s ease;
+        }
+
+        /* 跨頁大圖裁切與定位核心技術：無縫銜接書溝 */
+        .spread-img-left {
+            width: 200%;
+            max-width: none;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            transform: translateX(0%);
+        }
+
+        .spread-img-right {
+            width: 200%;
+            max-width: none;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            transform: translateX(-50%);
+        }
+
+        /* 隱藏圖說模式 */
+        body.hide-captions .editorial-meta {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+
+        /* 玻璃擬態懸浮工具列 */
+        .glass-dock {
+            background: rgba(22, 20, 18, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        /* 書籍外框容器 (支援輪播歸零時的優雅淡入淡出過場) */
+        #book-wrapper {
+            box-shadow: var(--shadow-book);
+            transition: box-shadow 0.6s ease, opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        #book-wrapper.book-loop-fading {
+            opacity: 0;
+            transform: scale(0.985);
+            pointer-events: none;
+        }
+
+        /* 自訂捲軸 (用於縮圖目錄抽屜) */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(158, 123, 79, 0.5);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative">
+
+    <!-- ==========================================================================
+         歡迎與資料夾選取畫面 (Landing View)
+         ========================================================================== -->
+    <div id="welcome-screen" class="z-30 max-w-xl w-full px-6 text-center transition-all duration-700">
+        <div class="p-10 md:p-14 rounded-2xl border border-amber-200/20 bg-black/40 backdrop-blur-md shadow-2xl">
+            <p class="text-xs tracking-[0.35em] uppercase text-amber-300/80 mb-4">Bespokely Curated Digital Folio</p>
+            <h1 class="text-3xl md:text-4xl font-normal tracking-widest text-stone-100 mb-4" style="font-family: 'Noto Serif TC', serif;">
+                典藏級翻頁攝影集
+            </h1>
+            <div class="w-12 h-[1px] bg-amber-400/40 mx-auto my-6"></div>
+            <p class="text-stone-300/90 text-sm md:text-base leading-relaxed mb-8 font-light tracking-wide">
+                請選取電腦中的照片資料夾。系統將於本機端自動分析每張影像的構圖比例，為您編排為具備跨頁視覺張力的精裝雜誌電子書。<br>
+                <span class="text-xs text-stone-400 mt-2 block">（所有照片僅於瀏覽器本機處理，絕不上傳雲端，完整保護隱私）</span>
+            </p>
+
+            <!-- 隱藏的資料夾選取器 -->
+            <input type="file" id="folder-input" webkitdirectory directory multiple accept="image/*" class="hidden">
+            
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <button onclick="document.getElementById('folder-input').click()" 
+                        class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-amber-100 text-stone-900 hover:bg-white transition-all duration-300 text-sm tracking-[0.2em] font-medium shadow-lg hover:shadow-amber-200/20 cursor-pointer">
+                    選取典藏資料夾
+                </button>
+                <button onclick="loadDemoCollection()" 
+                        class="w-full sm:w-auto px-6 py-3.5 rounded-full border border-stone-500/50 text-stone-300 hover:text-white hover:border-stone-300 transition-all duration-300 text-xs tracking-[0.2em] cursor-pointer">
+                    載入範例畫冊預覽
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         載入與智慧排版進度遮罩 (Loading Overlay)
+         ========================================================================== -->
+    <div id="loading-overlay" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center text-stone-200">
+        <div class="w-10 h-10 border border-amber-300/30 border-t-amber-300 rounded-full animate-spin mb-5"></div>
+        <p id="loading-status" class="text-sm tracking-[0.25em] text-amber-100/90">正在讀取影像並分析構圖比例...</p>
+        <p id="loading-sub" class="text-xs text-stone-400 mt-2 tracking-widest">智慧雜誌排版引擎運作中</p>
+    </div>
+
+    <!-- ==========================================================================
+         主電子書閱讀舞台 (Main Book Stage)
+         ========================================================================== -->
+    <main id="reader-stage" class="hidden w-full h-full flex flex-col items-center justify-center p-4 md:p-8 relative">
+        
+        <!-- 頂部極簡書名提示 (滑鼠移動時微幅顯示) -->
+        <header id="top-bar" class="fixed top-4 left-0 right-0 z-20 flex justify-between items-center px-6 md:px-10 opacity-70 hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+            <div class="pointer-events-auto flex items-center gap-3">
+                <button onclick="resetToHome()" class="text-xs tracking-[0.2em] px-3 py-1.5 rounded-full bg-black/25 text-stone-200 hover:bg-black/50 backdrop-blur-sm border border-white/10 transition cursor-pointer">
+                    ← 更換資料夾
+                </button>
+                <span id="header-book-title" class="hidden md:inline-block text-xs tracking-[0.25em] uppercase text-stone-400/90 drop-shadow"></span>
+            </div>
+            <div class="pointer-events-auto text-xs tracking-[0.2em] text-stone-300/90 bg-black/25 px-3.5 py-1.5 rounded-full backdrop-blur-sm border border-white/10">
+                <span id="page-indicator">COVER</span>
+            </div>
+        </header>
+
+        <!-- 左右快速翻頁懸浮箭頭 (桌機版) -->
+        <button onclick="flipPrev()" aria-label="上一頁" class="hidden lg:flex fixed left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full items-center justify-center bg-black/20 hover:bg-black/50 text-stone-200 border border-white/10 backdrop-blur-sm transition-all cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button onclick="flipNext()" aria-label="下一頁" class="hidden lg:flex fixed right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full items-center justify-center bg-black/20 hover:bg-black/50 text-stone-200 border border-white/10 backdrop-blur-sm transition-all cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- StPageFlip 實體書渲染核心容器 -->
+        <div id="book-wrapper" class="relative flex items-center justify-center rounded-sm">
+            <div id="flipbook"></div>
+        </div>
+
+        <!-- ==========================================================================
+             底部懸浮典雅控制列 (Floating Control Dock)
+             ========================================================================== -->
+        <nav id="control-dock" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 glass-dock w-max max-w-[95vw] whitespace-nowrap px-3.5 md:px-4 py-2 rounded-full flex items-center gap-1.5 md:gap-3 text-stone-200 transition-all duration-500 overflow-x-auto">
+            
+            <!-- 三大視覺風格一鍵切換器 -->
+            <div class="flex items-center shrink-0 bg-black/40 rounded-full p-1 border border-white/10" title="切換裝幀視覺風格">
+                <button onclick="setTheme('editorial')" data-theme-btn="editorial" class="theme-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs tracking-wider transition-all cursor-pointer bg-amber-100 text-stone-900 font-medium">
+                    文學誌
+                </button>
+                <button onclick="setTheme('gallery')" data-theme-btn="gallery" class="theme-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs tracking-wider transition-all cursor-pointer text-stone-300 hover:text-white">
+                    美術館
+                </button>
+                <button onclick="setTheme('nocturne')" data-theme-btn="nocturne" class="theme-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs tracking-wider transition-all cursor-pointer text-stone-300 hover:text-white">
+                    暗夜
+                </button>
+            </div>
+
+            <div class="h-4 w-[1px] shrink-0 bg-white/15"></div>
+
+            <!-- 縮圖目錄檢視 -->
+            <button onclick="toggleDrawer()" title="章節與縮圖目錄" class="shrink-0 whitespace-nowrap p-2 rounded-full hover:bg-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs tracking-wider">
+                <svg class="w-4 h-4 shrink-0 text-amber-200/90" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                <span class="hidden sm:inline whitespace-nowrap">目錄</span>
+            </button>
+
+            <!-- 當前頁面照片全版放大檢視 -->
+            <button onclick="openCurrentPageLightbox()" title="將當前書頁照片全版放大顯示" class="shrink-0 whitespace-nowrap p-2 rounded-full hover:bg-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs tracking-wider text-amber-200/90">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/></svg>
+                <span class="hidden sm:inline whitespace-nowrap">全版</span>
+            </button>
+
+            <!-- 全版幻燈片自動輪播 (展示最大畫面) -->
+            <button onclick="startFullBleedSlideshow()" title="展演模式：以螢幕最大畫面自動輪播所有作品" class="shrink-0 whitespace-nowrap p-2 rounded-full hover:bg-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs tracking-wider text-amber-300">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
+                <span class="hidden sm:inline whitespace-nowrap">展演</span>
+            </button>
+
+            <!-- 顯示/隱藏圖說與頁碼 -->
+            <button id="btn-caption" onclick="toggleCaptions()" title="顯示或隱藏圖說與頁碼" class="shrink-0 whitespace-nowrap p-2 rounded-full hover:bg-white/10 transition cursor-pointer flex items-center gap-1.5 text-xs tracking-wider text-amber-200">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>
+                <span class="hidden md:inline whitespace-nowrap">圖說</span>
+            </button>
+
+            <!-- 擬真紙張翻頁音效開關 -->
+            <button id="btn-sound" onclick="toggleSound()" title="開啟/關閉擬真紙張翻頁聲" class="shrink-0 p-2 rounded-full hover:bg-white/10 transition cursor-pointer text-stone-400">
+                <svg id="icon-sound-off" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+                <svg id="icon-sound-on" class="w-4 h-4 hidden text-amber-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+            </button>
+
+            <!-- 背景音樂播放/暫停與切換控制組 -->
+            <div id="bgm-control-group" class="hidden shrink-0 flex items-center bg-black/30 rounded-full px-1 border border-white/10">
+                <button id="btn-bgm" onclick="toggleBgm()" title="播放/暫停背景音樂輪播" class="shrink-0 whitespace-nowrap p-1.5 rounded-full hover:bg-white/10 transition cursor-pointer flex items-center gap-1 text-stone-400">
+                    <svg id="icon-bgm-off" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+                    <svg id="icon-bgm-on" class="w-4 h-4 shrink-0 hidden text-amber-200 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+                    <span id="bgm-track-label" class="hidden xl:inline whitespace-nowrap text-[10px] tracking-widest uppercase pr-1">BGM</span>
+                </button>
+                <button id="btn-bgm-next" onclick="playNextBgm()" title="切換下一首背景音樂" class="hidden shrink-0 p-1.5 rounded-full hover:bg-white/10 transition cursor-pointer text-stone-400 hover:text-amber-200">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+
+            <!-- 自動幻燈片翻閱 (每 3.5 秒自動翻頁，末頁自動從頭輪播) -->
+            <button id="btn-autoplay" onclick="toggleAutoplay()" title="自動優雅翻閱 (每頁 3.5 秒，末頁自動從頭輪播)" class="shrink-0 p-2 rounded-full hover:bg-white/10 transition cursor-pointer text-stone-400">
+                <svg id="icon-play" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg id="icon-pause" class="w-4 h-4 hidden text-amber-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+
+            <!-- 全螢幕模式 -->
+            <button onclick="toggleFullscreen()" title="全螢幕沉浸賞圖" class="shrink-0 p-2 rounded-full hover:bg-white/10 transition cursor-pointer text-stone-300 hover:text-white">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            </button>
+        </nav>
+    </main>
+
+    <!-- ==========================================================================
+         縮圖目錄側邊抽屜 (Thumbnail Index Drawer)
+         ========================================================================== -->
+    <div id="thumbnail-drawer" class="fixed inset-0 z-50 hidden">
+        <div onclick="toggleDrawer()" class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"></div>
+        <div class="absolute right-0 top-0 bottom-0 w-80 md:w-96 bg-stone-950/95 border-l border-white/10 p-6 flex flex-col text-stone-200 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10">
+                <div>
+                    <h2 class="text-base tracking-[0.2em] font-normal text-amber-100">INDEX / 畫冊目錄</h2>
+                    <p id="drawer-subtitle" class="text-xs text-stone-400 mt-0.5 tracking-wider"></p>
+                </div>
+                <button onclick="toggleDrawer()" class="p-2 rounded-full hover:bg-white/10 text-stone-400 hover:text-white cursor-pointer">✕</button>
+            </div>
+            <div id="thumbnail-grid" class="flex-1 overflow-y-auto py-4 grid grid-cols-2 gap-4 pr-1">
+                <!-- 由 JS 動態填入縮圖卡片 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         單頁/跨頁照片全版檢視燈箱 (Full-Bleed Photo Lightbox)
+         ========================================================================== -->
+    <div id="photo-lightbox" onclick="closePhotoLightbox()" class="fixed inset-0 z-50 hidden bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center p-4 md:p-8 transition-opacity duration-300">
+        <!-- 頂部控制列 (若該跨頁同時有兩張不同照片，可一鍵切換左/右頁) -->
+        <div onclick="event.stopPropagation()" class="fixed top-5 left-0 right-0 z-10 flex items-center justify-between px-6 md:px-10">
+            <div id="lightbox-switch-group" class="hidden flex items-center gap-2 bg-white/10 p-1 rounded-full border border-white/15 backdrop-blur-md">
+                <button id="lb-btn-left" onclick="switchLightboxPhoto(0)" class="px-3.5 py-1 rounded-full text-xs tracking-widest transition cursor-pointer bg-amber-100 text-stone-900 font-medium">左頁作品</button>
+                <button id="lb-btn-right" onclick="switchLightboxPhoto(1)" class="px-3.5 py-1 rounded-full text-xs tracking-widest transition cursor-pointer text-stone-300 hover:text-white">右頁作品</button>
+            </div>
+            <div class="ml-auto">
+                <button onclick="closePhotoLightbox()" title="關閉全版檢視 (Esc)" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-stone-200 border border-white/15 flex items-center justify-center transition cursor-pointer">
+                    ✕
+                </button>
+            </div>
+        </div>
+
+        <!-- 全版大圖展示區 -->
+        <div onclick="event.stopPropagation()" class="max-w-[95vw] max-h-[82vh] flex items-center justify-center">
+            <img id="lightbox-img" src="" alt="Full View" class="max-w-full max-h-[82vh] w-auto h-auto object-contain rounded-sm shadow-2xl border border-white/10">
+        </div>
+
+        <!-- 底部典雅圖說 -->
+        <div onclick="event.stopPropagation()" class="mt-4 text-center max-w-2xl px-4">
+            <p id="lightbox-caption" class="text-sm md:text-base tracking-[0.2em] text-amber-100/95 font-normal"></p>
+            <p id="lightbox-meta" class="text-[10px] tracking-[0.3em] text-stone-400 uppercase mt-1"></p>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         全版播放沉浸劇院模式 (Full-Bleed Theater Slideshow Overlay)
+         ========================================================================== -->
+    <div id="fullbleed-slideshow" class="fixed inset-0 z-50 hidden bg-black flex items-center justify-center overflow-hidden select-none">
+        <!-- 主影像展示層 (以最大可用螢幕比例完整呈現，支援柔焦淡入淡出) -->
+        <img id="fb-slide-img" src="" alt="Full-Bleed Slideshow"
+             class="w-screen h-screen object-contain transition-opacity duration-700 ease-in-out opacity-100">
+
+        <!-- 頂部極簡資訊與退出鈕 -->
+        <div id="fb-top-hud" class="fixed top-5 left-6 right-6 z-20 flex items-center justify-between transition-opacity duration-500">
+            <div class="px-3.5 py-1.5 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-[11px] tracking-[0.25em] text-amber-200/90 uppercase">
+                <span id="fb-slide-counter">1 / 1</span>
+            </div>
+            <button onclick="stopFullBleedSlideshow()" title="結束全版播放 (Esc)"
+                    class="px-4 py-1.5 rounded-full bg-black/55 hover:bg-white/20 text-stone-200 border border-white/15 backdrop-blur-md text-xs tracking-[0.2em] transition cursor-pointer flex items-center gap-1.5">
+                <span>退出全版播放</span>
+                <span>✕</span>
+            </button>
+        </div>
+
+        <!-- 左右手動切換箭頭 -->
+        <button onclick="stepFullBleedSlide(-1)" aria-label="上一張"
+                class="fixed left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/40 hover:bg-white/20 text-stone-200 border border-white/15 backdrop-blur-md flex items-center justify-center transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button onclick="stepFullBleedSlide(1)" aria-label="下一張"
+                class="fixed right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/40 hover:bg-white/20 text-stone-200 border border-white/15 backdrop-blur-md flex items-center justify-center transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 底部極簡懸浮控制與典雅圖說 -->
+        <div id="fb-bottom-hud" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-3 w-full max-w-2xl px-6 transition-opacity duration-500">
+            <div class="text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                <p id="fb-slide-caption" class="text-sm md:text-base tracking-[0.22em] text-amber-100/95 font-normal"></p>
+                <p id="fb-slide-meta" class="text-[10px] tracking-[0.3em] text-stone-300/80 uppercase mt-1"></p>
+            </div>
+
+            <div class="glass-dock px-4 py-2 rounded-full flex items-center gap-3 text-stone-200">
+                <button onclick="stepFullBleedSlide(-1)" title="上一張" class="p-1.5 rounded-full hover:bg-white/10 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button onclick="toggleFullBleedPause()" id="fb-pause-btn" title="暫停/繼續播放 (空白鍵)" class="px-3 py-1 rounded-full bg-amber-100 text-stone-900 text-xs tracking-widest font-medium transition cursor-pointer">
+                    暫停輪播
+                </button>
+                <button onclick="stepFullBleedSlide(1)" title="下一張" class="p-1.5 rounded-full hover:bg-white/10 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <div class="h-3.5 w-[1px] bg-white/15"></div>
+                <button onclick="toggleFullscreen()" title="切換瀏覽器全螢幕" class="p-1.5 rounded-full hover:bg-white/10 transition cursor-pointer text-stone-300 hover:text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         核心邏輯與智慧雜誌排版引擎 (JavaScript)
+         ========================================================================== -->
+    <script>
+        // 全域狀態管理
+        let pageFlip = null;
+        let currentPhotos = [];
+        let bookTitle = "ANTHOLOGY";
+        let isSoundEnabled = false;
+        let autoplayTimer = null;
+        let isLoopResetting = false; // 標記是否正在執行輪播回到封面的過場動畫
+        let paperSynth = null;
+        let objectUrls = []; // 記錄產生的 Blob URL 以便釋放記憶體
+
+        // 背景音樂 (BGM) 狀態管理
+        let bgmPlaylist = [];
+        let currentBgmIndex = 0;
+        let bgmAudio = new Audio();
+        let isBgmPlaying = false;
+        let bgmPendingGesture = false; // 若瀏覽器阻擋自動播放，等待首次點擊後啟動
+
+        bgmAudio.preload = 'auto';
+        bgmAudio.volume = 0.45; // 保持典雅柔和的背景音量
+        bgmAudio.addEventListener('ended', () => {
+            playNextBgm(true);
+        });
+        bgmAudio.addEventListener('error', () => {
+            if (bgmPlaylist.length > 1 && isBgmPlaying) {
+                playNextBgm(true);
+            }
+        });
+
+        // 支援的圖片副檔名
+        const VALID_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+
+        /**
+         * 頁面載入後，自動探測同目錄下的 ./pic/ 或 ./PIC/ 子資料夾
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            autoDetectPicFolder();
+        });
+
+        async function autoDetectPicFolder() {
+            const folders = ['./pic/', './PIC/'];
+            const exts = ['png', 'jpg', 'jpeg', 'webp'];
+            const candidateNames = ['封面', 'cover', 'Cover'];
+
+            // 產生常見編號檔名清單：001~030, 01~30, 1~30
+            for (let i = 1; i <= 30; i++) {
+                candidateNames.push(String(i).padStart(3, '0'));
+                candidateNames.push(String(i).padStart(2, '0'));
+                candidateNames.push(String(i));
+            }
+
+            // 檢查單一圖片路徑是否存在的輔助函式
+            const checkUrlExists = (url, fileName) => new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => resolve({ url, name: fileName });
+                img.onerror = () => resolve(null);
+                img.src = url;
+            });
+
+            // 1. 先快速測試 ./pic/ 與 ./PIC/ 是否有任何一張指標圖片存在 (例如 封面, 001, 01, 1)
+            let activeFolder = null;
+            const quickCheckNames = ['封面', 'cover', '001', '01', '1'];
+            const quickChecks = [];
+
+            for (const folder of folders) {
+                for (const name of quickCheckNames) {
+                    for (const ext of exts) {
+                        quickChecks.push(checkUrlExists(`${folder}${name}.${ext}`, `${name}.${ext}`).then(res => res ? folder : null));
+                    }
+                }
+            }
+
+            const quickResults = await Promise.all(quickChecks);
+            activeFolder = quickResults.find(f => f !== null);
+
+            // 若未偵測到 pic 資料夾內的圖片，保持在歡迎畫面讓使用者手動選取資料夾
+            if (!activeFolder) return;
+
+            // 2. 偵測到存在 pic 資料夾！顯示載入遮罩並完整掃描編號圖片與 bg1~bg6.mp3
+            showLoading(true, "偵測到 pic 典藏資料夾，正在自動裝幀...");
+
+            // 同步探測 bg1.mp3 ~ bg6.mp3 背景音樂
+            const bgmPromise = detectPicBgmTracks(activeFolder);
+
+            const allChecks = [];
+            for (const name of candidateNames) {
+                for (const ext of exts) {
+                    const fileName = `${name}.${ext}`;
+                    allChecks.push(checkUrlExists(`${activeFolder}${fileName}`, fileName));
+                }
+            }
+
+            const rawFound = (await Promise.all(allChecks)).filter(Boolean);
+
+            // 去除重複路徑並進行自然排序 (確保 001, 002, 003 順序正確)
+            const uniqueMap = new Map();
+            rawFound.forEach(item => {
+                if (!uniqueMap.has(item.url)) uniqueMap.set(item.url, item);
+            });
+
+            const sortedUrls = Array.from(uniqueMap.values()).sort((a, b) =>
+                a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+            );
+
+            if (sortedUrls.length > 0) {
+                const inspected = await Promise.all(
+                    sortedUrls.map((item, idx) => inspectImageUrl(item.url, item.name, idx))
+                );
+                currentPhotos = inspected.filter(Boolean);
+                bookTitle = "PRIVATE COLLECTION";
+                await buildEditorialBook(currentPhotos, bookTitle);
+            }
+
+            const foundBgmTracks = await bgmPromise;
+            if (foundBgmTracks.length > 0) {
+                setupBgmPlaylist(foundBgmTracks, true);
+            }
+
+            showLoading(false);
+        }
+
+        /**
+         * 偵測指定資料夾下的 bg1.mp3 ~ bg6.mp3 音樂檔
+         */
+        async function detectPicBgmTracks(folder) {
+            const checkAudioExists = (url, name) => new Promise((resolve) => {
+                const audio = new Audio();
+                let settled = false;
+                const finish = (result) => {
+                    if (settled) return;
+                    settled = true;
+                    audio.src = '';
+                    resolve(result);
+                };
+                audio.addEventListener('loadedmetadata', () => finish({ url, name }), { once: true });
+                audio.addEventListener('error', () => finish(null), { once: true });
+                setTimeout(() => finish(null), 2500);
+                audio.src = url;
+            });
+
+            const checks = [];
+            for (let i = 1; i <= 6; i++) {
+                const fileName = `bg${i}.mp3`;
+                checks.push(checkAudioExists(`${folder}${fileName}`, fileName));
+            }
+            const results = await Promise.all(checks);
+            return results.filter(Boolean);
+        }
+
+        /**
+         * 監聽手動選取本機資料夾事件 (同步支援選取資料夾內的 bg1~bg6.mp3)
+         */
+        document.getElementById('folder-input').addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+
+            try {
+                // 過濾出支援的圖片檔並依檔名自然排序
+                const imageFiles = files
+                    .filter(f => VALID_IMAGE_TYPES.includes(f.type) || /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name))
+                    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+                if (!imageFiles.length) {
+                    showToast("所選資料夾內未找到支援的圖片檔案");
+                    return;
+                }
+
+                showLoading(true, `正在讀取 ${imageFiles.length} 幅作品並分析比例...`);
+                stopAndResetBgm();
+                cleanupObjectUrls();
+
+                // 同時搜尋手動選取資料夾內的 bg1.mp3 ~ bg6.mp3
+                const audioFiles = files
+                    .filter(f => /^bg[1-6]\.mp3$/i.test(f.name))
+                    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+                const localBgmTracks = audioFiles.map(f => {
+                    const url = URL.createObjectURL(f);
+                    objectUrls.push(url);
+                    return { url, name: f.name };
+                });
+
+                // 擷取資料夾名稱作為精裝書名
+                const relPath = imageFiles[0].webkitRelativePath || "";
+                const folderName = relPath.split('/')[0] || "ANTHOLOGY";
+                bookTitle = cleanTitleText(folderName);
+
+                const inspected = await Promise.all(
+                    imageFiles.map((file, idx) => inspectImageFile(file, idx))
+                );
+                currentPhotos = inspected.filter(Boolean);
+
+                await buildEditorialBook(currentPhotos, bookTitle);
+
+                if (localBgmTracks.length > 0) {
+                    setupBgmPlaylist(localBgmTracks, true);
+                }
+            } catch (err) {
+                console.error("載入資料夾發生錯誤:", err);
+                showToast("載入資料夾時發生異常，請重試");
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        /**
+         * 載入內建範例畫冊 (無圖片時供預覽排版效果)
+         */
+        async function loadDemoCollection() {
+            showLoading(true, "正在生成典藏範例畫冊...");
+            const demoData = [
+                { name: "01_Kyoto_Morning_Mist.jpg", w: 1200, h: 800, color: "2c3531", text: "KYOTO MIST" },
+                { name: "02_Architectural_Shadow.jpg", w: 800, h: 1100, color: "4a4238", text: "SHADOWS" },
+                { name: "03_Silent_Courtyard.jpg", w: 800, h: 1100, color: "3b3c36", text: "COURTYARD" },
+                { name: "04_Autumn_Horizon_Panorama.jpg", w: 1400, h: 850, color: "5c3a21", text: "HORIZON" }
+            ];
+
+            currentPhotos = demoData.map((d, idx) => ({
+                id: idx,
+                url: `https://placehold.co/${d.w}x${d.h}/${d.color}/e3c998?text=${encodeURIComponent(d.text)}`,
+                rawName: d.name,
+                caption: cleanCaptionText(d.name),
+                dateStr: "NOV 2026",
+                width: d.w,
+                height: d.h,
+                isLandscape: d.w > d.h * 1.18
+            }));
+            bookTitle = "L'ATELIER DEMO";
+
+            await buildEditorialBook(currentPhotos, bookTitle);
+            showLoading(false);
+        }
+
+        /**
+         * 讀取單張相對路徑圖片網址 (用於自動載入 pic 資料夾內的圖檔)
+         */
+        function inspectImageUrl(url, fileName, index) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    resolve({
+                        id: index,
+                        url: url,
+                        rawName: fileName,
+                        caption: cleanCaptionText(fileName),
+                        dateStr: "ARCHIVAL PRINT",
+                        width: img.naturalWidth || 800,
+                        height: img.naturalHeight || 1000,
+                        isLandscape: (img.naturalWidth || 800) > (img.naturalHeight || 1000) * 1.18
+                    });
+                };
+                img.onerror = () => resolve(null);
+                img.src = url;
+            });
+        }
+
+        /**
+         * 讀取單張本機圖片檔，取得其長寬比例與格式化日期
+         */
+        function inspectImageFile(file, index) {
+            return new Promise((resolve) => {
+                const url = URL.createObjectURL(file);
+                objectUrls.push(url);
+
+                const img = new Image();
+                img.onload = () => {
+                    const dateObj = new Date(file.lastModified);
+                    const dateStr = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' }).toUpperCase();
+                    resolve({
+                        id: index,
+                        url: url,
+                        rawName: file.name,
+                        caption: cleanCaptionText(file.name),
+                        dateStr: dateStr,
+                        width: img.naturalWidth,
+                        height: img.naturalHeight,
+                        // 若寬高比大於 1.18，判定為適合橫幅跨頁的寬景攝影作品
+                        isLandscape: img.naturalWidth > img.naturalHeight * 1.18
+                    });
+                };
+                img.onerror = () => {
+                    resolve({
+                        id: index,
+                        url: url,
+                        rawName: file.name,
+                        caption: cleanCaptionText(file.name),
+                        dateStr: "",
+                        width: 800,
+                        height: 1000,
+                        isLandscape: false
+                    });
+                };
+                img.src = url;
+            });
+        }
+
+        /**
+         * 智慧雜誌排版引擎 (Smart Editorial Layout Engine)
+         * 根據照片直橫比例自動決定：精裝封面、扉頁、雙頁對開直式照、或橫幅滿版跨頁
+         */
+        async function buildEditorialBook(photos, title) {
+            const pagesHTML = [];
+            const tocItems = []; // 目錄索引資料
+            let logicalPageNum = 1;
+
+            // --- 1. 精裝硬殼封面 (優先尋找檔名包含「封面」的圖像檔) ---
+            const coverIndex = photos.findIndex(p => {
+                const nameToCheck = `${p.rawName || ''} ${p.caption || ''}`;
+                return nameToCheck.includes('封面');
+            });
+
+            let coverPhoto = photos[0];
+            let contentPhotos = [...photos];
+
+            if (coverIndex !== -1) {
+                coverPhoto = photos[coverIndex];
+                // 若有多張照片，將專屬封面圖從內頁流中抽離，避免重複出現
+                if (contentPhotos.length > 1) {
+                    contentPhotos.splice(coverIndex, 1);
+                }
+            }
+
+            pagesHTML.push(`
+                <div class="page hardcover-surface flex flex-col justify-between p-8 md:p-12 relative" data-density="hard">
+                    <div class="border border-[var(--cover-border)] h-full w-full p-6 md:p-8 flex flex-col justify-between items-center text-center relative">
+                        <div class="text-[10px] tracking-[0.4em] uppercase opacity-75">THE PRIVATE ARCHIVE</div>
+                        
+                        <div class="my-auto w-full flex flex-col items-center">
+                            <h1 class="text-2xl md:text-3xl tracking-[0.22em] font-normal uppercase mb-6 leading-snug line-clamp-2">
+                                ${escapeHtml(title)}
+                            </h1>
+                            <div class="w-40 h-48 md:w-48 md:h-56 overflow-hidden border border-[var(--cover-border)] p-1.5 bg-black/20 shadow-inner">
+                                <img src="${coverPhoto.url}" class="w-full h-full object-cover" alt="Cover">
+                            </div>
+                        </div>
+
+                        <div class="text-[10px] tracking-[0.35em] opacity-70 uppercase">
+                            VOL. I &bull; ${contentPhotos.length} PLATES
+                        </div>
+                    </div>
+                </div>
+            `);
+            tocItems.push({ pageIndex: 0, title: "精裝封面", sub: title, thumb: coverPhoto.url });
+
+            // --- 2. 封面裡頁 / 扉頁 (Inside Cover & Title Page) ---
+            pagesHTML.push(`
+                <div class="page paper-texture page-left-shadow flex flex-col justify-center items-center p-10 text-center">
+                    <div class="w-8 h-[1px] bg-[var(--border-hairline)] mb-6"></div>
+                    <p class="text-[11px] tracking-[0.3em] text-[var(--page-muted)] uppercase">EX LIBRIS</p>
+                </div>
+            `);
+
+            pagesHTML.push(`
+                <div class="page paper-texture page-right-shadow flex flex-col justify-between p-10 md:p-14 text-center">
+                    <div class="text-[10px] tracking-[0.35em] text-[var(--page-muted)] uppercase">CURATED EDITION</div>
+                    <div class="my-auto">
+                        <h2 class="text-2xl md:text-3xl tracking-[0.2em] font-normal uppercase mb-3">${escapeHtml(title)}</h2>
+                        <div class="w-10 h-[1px] bg-[var(--accent-color)] mx-auto my-5 opacity-60"></div>
+                        <p class="text-xs italic text-[var(--page-muted)] tracking-widest">
+                            A Visual Monograph of ${contentPhotos.length} Selected Photographs
+                        </p>
+                    </div>
+                    <div class="text-[10px] tracking-[0.3em] text-[var(--page-muted)] uppercase">
+                        ${coverPhoto.dateStr || 'ARCHIVAL PRINT'}
+                    </div>
+                </div>
+            `);
+
+            // --- 3. 智慧編排內頁流 (Smart Spread & Facing Pages Flow) ---
+            let i = 0;
+            while (i < contentPhotos.length) {
+                const current = contentPhotos[i];
+                const currentDomIndex = pagesHTML.length;
+
+                if (current.isLandscape) {
+                    // 【橫幅照片 -> 打造無縫銜接書溝的左右跨頁全幅大圖 (Seamless Double Spread)】
+                    const leftPageNum = logicalPageNum++;
+                    const rightPageNum = logicalPageNum++;
+
+                    tocItems.push({
+                        pageIndex: currentDomIndex,
+                        title: `P.${leftPageNum}-${rightPageNum} 跨頁特寫`,
+                        sub: current.caption,
+                        thumb: current.url
+                    });
+
+                    // 跨頁左半部：右側(書溝端) padding 設為 0，讓影像直達書溝中央
+                    pagesHTML.push(`
+                        <div class="page paper-texture page-left-shadow flex flex-col justify-between py-6 pl-6 pr-0 md:py-9 md:pl-9 md:pr-0 relative overflow-hidden">
+                            <div class="gutter-overlay-left"></div>
+                            <div class="editorial-meta flex justify-between items-center text-[9px] tracking-[0.28em] text-[var(--page-muted)] uppercase pb-2 pr-4 border-b border-[var(--border-hairline)] transition-opacity duration-300">
+                                <span>${escapeHtml(title)}</span>
+                                <span>PLATE ${String(current.id + 1).padStart(2, '0')}</span>
+                            </div>
+                            
+                            <!-- 跨頁影像左半無縫裁切區 -->
+                            <div class="my-auto w-full h-[78%] overflow-hidden relative">
+                                <img src="${current.url}" class="spread-img-left" alt="${escapeHtml(current.caption)}">
+                            </div>
+
+                            <div class="editorial-meta flex justify-between items-end text-[10px] tracking-[0.18em] text-[var(--page-muted)] pt-2 pr-4 transition-opacity duration-300">
+                                <span class="font-serif italic">${String(leftPageNum).padStart(2, '0')}</span>
+                                <span class="truncate max-w-[75%] text-[var(--page-text)] opacity-85">${escapeHtml(current.caption)}</span>
+                            </div>
+                        </div>
+                    `);
+
+                    // 跨頁右半部：左側(書溝端) padding 設為 0，與左頁影像完美接軌
+                    pagesHTML.push(`
+                        <div class="page paper-texture page-right-shadow flex flex-col justify-between py-6 pr-6 pl-0 md:py-9 md:pr-9 md:pl-0 relative overflow-hidden">
+                            <div class="gutter-overlay-right"></div>
+                            <div class="editorial-meta flex justify-between items-center text-[9px] tracking-[0.28em] text-[var(--page-muted)] uppercase pb-2 pl-4 border-b border-[var(--border-hairline)] transition-opacity duration-300">
+                                <span>PANORAMIC SPREAD</span>
+                                <span>${current.dateStr}</span>
+                            </div>
+
+                            <!-- 跨頁影像右半無縫裁切區 -->
+                            <div class="my-auto w-full h-[78%] overflow-hidden relative">
+                                <img src="${current.url}" class="spread-img-right" alt="${escapeHtml(current.caption)}">
+                            </div>
+
+                            <div class="editorial-meta flex justify-between items-end text-[10px] tracking-[0.18em] text-[var(--page-muted)] pt-2 pl-4 transition-opacity duration-300">
+                                <span class="uppercase text-[9px] opacity-70">FIG. ${current.id + 1}</span>
+                                <span class="font-serif italic">${String(rightPageNum).padStart(2, '0')}</span>
+                            </div>
+                        </div>
+                    `);
+                    i += 1;
+                } else {
+                    // 【直式/方形照片 -> 檢查下一張是否也是直式，若是則組成「雙頁對開對話」；否則為「單頁留白詩意版型」】
+                    const next = contentPhotos[i + 1];
+                    const leftPageNum = logicalPageNum++;
+
+                    // 左頁直式照
+                    tocItems.push({
+                        pageIndex: currentDomIndex,
+                        title: `P.${leftPageNum} ${current.caption}`,
+                        sub: current.dateStr,
+                        thumb: current.url
+                    });
+
+                    pagesHTML.push(renderSingleEditorialPage(current, title, leftPageNum, 'left'));
+
+                    if (next && !next.isLandscape) {
+                        // 下一張也是直式 -> 完美配對右頁
+                        const rightPageNum = logicalPageNum++;
+                        pagesHTML.push(renderSingleEditorialPage(next, title, rightPageNum, 'right'));
+                        i += 2;
+                    } else {
+                        // 下一張是橫幅或已無照片 -> 右頁設計為極致典雅的「文學誌留白筆記頁 / 引言頁」
+                        const rightPageNum = logicalPageNum++;
+                        pagesHTML.push(`
+                            <div class="page paper-texture page-right-shadow flex flex-col justify-between p-8 md:p-12 relative">
+                                <div class="editorial-meta flex justify-end text-[9px] tracking-[0.28em] text-[var(--page-muted)] uppercase pb-2 border-b border-[var(--border-hairline)] transition-opacity duration-300">
+                                    <span>ARCHIVE NOTES</span>
+                                </div>
+                                <div class="my-auto px-4 md:px-8 text-left">
+                                    <p class="text-[10px] tracking-[0.3em] text-[var(--accent-color)] uppercase mb-3">PLATE ${String(current.id + 1).padStart(2, '0')}</p>
+                                    <h3 class="text-lg md:text-xl font-normal tracking-wider text-[var(--page-text)] mb-4 leading-relaxed">
+                                        ${escapeHtml(current.caption)}
+                                    </h3>
+                                    <div class="w-8 h-[1px] bg-[var(--border-hairline)] my-4"></div>
+                                    <p class="text-xs text-[var(--page-muted)] tracking-widest leading-loose">
+                                        CAPTURED &bull; ${current.dateStr || 'ARCHIVAL'}<br>
+                                        DIMENSIONS &bull; ${current.width} &times; ${current.height} PX
+                                    </p>
+                                </div>
+                                <div class="editorial-meta flex justify-end text-[10px] tracking-[0.2em] text-[var(--page-muted)] transition-opacity duration-300">
+                                    <span class="font-serif italic">${String(rightPageNum).padStart(2, '0')}</span>
+                                </div>
+                            </div>
+                        `);
+                        i += 1;
+                    }
+                }
+            }
+
+            // 確保總頁數為偶數，讓封底能完美闔上
+            if (pagesHTML.length % 2 !== 0) {
+                pagesHTML.push(`
+                    <div class="page paper-texture page-left-shadow flex flex-col justify-center items-center p-10 text-center">
+                        <p class="text-[10px] tracking-[0.35em] text-[var(--page-muted)] uppercase">FINIS</p>
+                    </div>
+                `);
+            }
+
+            // --- 4. 精裝硬殼封底 (Back Hardcover) ---
+            pagesHTML.push(`
+                <div class="page hardcover-surface flex flex-col justify-between p-10 text-center" data-density="hard">
+                    <div class="border border-[var(--cover-border)] h-full w-full p-8 flex flex-col justify-between items-center">
+                        <div class="text-[9px] tracking-[0.4em] opacity-60 uppercase">ARCHIVAL MONOGRAPH</div>
+                        <div class="my-auto">
+                            <div class="w-8 h-[1px] bg-[var(--cover-border)] mx-auto mb-4"></div>
+                            <p class="text-xs tracking-[0.3em] uppercase opacity-85">${escapeHtml(title)}</p>
+                        </div>
+                        <div class="text-[9px] tracking-[0.3em] opacity-50 uppercase">CRAFTED WITH L'ATELIER</div>
+                    </div>
+                </div>
+            `);
+
+            // 切換畫面至閱讀器舞台
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('reader-stage').classList.remove('hidden');
+            document.getElementById('header-book-title').textContent = title;
+
+            // 渲染縮圖目錄抽屜
+            renderThumbnailDrawer(tocItems);
+
+            // 初始化或重建 StPageFlip 實體書
+            initPageFlipInstance(pagesHTML);
+        }
+
+        /**
+         * 計算當前視窗下書本單頁的精確像素尺寸 (供 StPageFlip 與直式照片相框共用)
+         */
+        function getBookPageDimensions() {
+            const vh = window.innerHeight;
+            const vw = window.innerWidth;
+            const isMobile = vw < 768;
+
+            let bookHeight = Math.min(vh * 0.78, 760);
+            let singlePageWidth = isMobile ? Math.min(vw * 0.88, 420) : Math.min(bookHeight * 0.74, vw * 0.43);
+            if (!isMobile && singlePageWidth * 2 > vw * 0.9) {
+                singlePageWidth = (vw * 0.9) / 2;
+                bookHeight = singlePageWidth / 0.74;
+            }
+            return {
+                width: Math.round(singlePageWidth),
+                height: Math.round(bookHeight),
+                isMobile
+            };
+        }
+
+        /**
+         * 渲染單頁雜誌直式作品版型
+         * 直接根據書頁實際像素高度計算圖片 max-height 與 max-width，徹底防止 StPageFlip 接管後高度溢位
+         */
+        function renderSingleEditorialPage(photo, bookTitle, pageNum, side) {
+            const shadowClass = side === 'left' ? 'page-left-shadow' : 'page-right-shadow';
+            const headerLeft = side === 'left' ? escapeHtml(bookTitle) : `PLATE ${String(photo.id + 1).padStart(2, '0')}`;
+            const headerRight = side === 'left' ? `PLATE ${String(photo.id + 1).padStart(2, '0')}` : photo.dateStr;
+
+            // 依據實體書頁的精確像素尺寸，扣除上下書眉、頁尾、內距與留白，算出照片絕對安全上限
+            const dims = getBookPageDimensions();
+            const safeImgMaxHeight = Math.max(180, dims.height - (dims.isMobile ? 140 : 175));
+            const safeImgMaxWidth = Math.max(140, dims.width - (dims.isMobile ? 64 : 96));
+
+            return `
+                <div class="page paper-texture ${shadowClass} relative overflow-hidden" style="height: ${dims.height}px; width: ${dims.width}px;">
+                    <div class="w-full h-full flex flex-col justify-between p-6 md:p-9 box-border">
+                        <!-- 頂部書眉線 -->
+                        <div class="editorial-meta flex justify-between items-center text-[9px] tracking-[0.28em] text-[var(--page-muted)] uppercase pb-2 border-b border-[var(--border-hairline)] transition-opacity duration-300">
+                            <span>${headerLeft}</span>
+                            <span>${headerRight}</span>
+                        </div>
+
+                        <!-- 博物館級留白相框區 (美術框線緊密包覆圖片，絕不超出書頁範圍) -->
+                        <div class="my-auto flex items-center justify-center w-full">
+                            <div class="inline-flex items-center justify-center shadow-md border border-[var(--border-hairline)] p-1.5 bg-white/5 box-border">
+                                <img src="${photo.url}"
+                                     style="max-height: ${safeImgMaxHeight}px; max-width: ${safeImgMaxWidth}px; width: auto; height: auto;"
+                                     class="object-contain block"
+                                     alt="${escapeHtml(photo.caption)}">
+                            </div>
+                        </div>
+
+                        <!-- 底部圖說與襯線頁碼 -->
+                        <div class="editorial-meta flex justify-between items-end text-[10px] tracking-[0.16em] text-[var(--page-muted)] pt-2 transition-opacity duration-300">
+                            ${side === 'left' ? `
+                                <span class="font-serif italic">${String(pageNum).padStart(2, '0')}</span>
+                                <span class="truncate max-w-[78%] text-[var(--page-text)] opacity-85">${escapeHtml(photo.caption)}</span>
+                            ` : `
+                                <span class="truncate max-w-[78%] text-[var(--page-text)] opacity-85">${escapeHtml(photo.caption)}</span>
+                                <span class="font-serif italic">${String(pageNum).padStart(2, '0')}</span>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * 初始化 3D 擬真翻頁引擎並自適應視窗大小
+         */
+        function initPageFlipInstance(pagesHTML) {
+            const wrapper = document.getElementById('book-wrapper');
+            if (!wrapper) return;
+
+            if (pageFlip) {
+                try {
+                    pageFlip.destroy();
+                } catch (e) {}
+                pageFlip = null;
+            }
+
+            // 重新建立乾淨的 #flipbook 容器 (避免 StPageFlip destroy 時連帶移除節點)
+            wrapper.innerHTML = '<div id="flipbook"></div>';
+            const container = document.getElementById('flipbook');
+            container.innerHTML = pagesHTML.join('');
+
+            // 取得與 renderSingleEditorialPage 一致的精確書頁尺寸
+            const dims = getBookPageDimensions();
+
+            pageFlip = new St.PageFlip(container, {
+                width: dims.width,
+                height: dims.height,
+                size: "fixed",
+                minWidth: 280,
+                maxWidth: 900,
+                minHeight: 380,
+                maxHeight: 1100,
+                maxShadowOpacity: 0.45,
+                showCover: true,
+                mobileScrollSupport: false,
+                usePortrait: dims.isMobile,
+                flippingTime: 850,
+                useMouseEvents: true,
+                swipeDistance: 30
+            });
+
+            pageFlip.loadFromHTML(document.querySelectorAll('#flipbook .page'));
+
+            // 監聽翻頁事件：更新頁碼指示器與觸發紙張音效
+            pageFlip.on('flip', (e) => {
+                updatePageIndicator(e.data);
+                playPaperFlipSound();
+            });
+
+            updatePageIndicator(0);
+        }
+
+        // 鍵盤左右方向鍵與 Esc 支援
+        document.addEventListener('keydown', (e) => {
+            const fbOverlay = document.getElementById('fullbleed-slideshow');
+            if (fbOverlay && !fbOverlay.classList.contains('hidden')) {
+                if (e.key === 'Escape') stopFullBleedSlideshow();
+                if (e.key === 'ArrowRight') stepFullBleedSlide(1);
+                if (e.key === 'ArrowLeft') stepFullBleedSlide(-1);
+                if (e.key === ' ') {
+                    e.preventDefault();
+                    toggleFullBleedPause();
+                }
+                return;
+            }
+            const lightbox = document.getElementById('photo-lightbox');
+            if (lightbox && !lightbox.classList.contains('hidden')) {
+                if (e.key === 'Escape') closePhotoLightbox();
+                if (e.key === 'ArrowRight' && lightboxPhotos.length > 1) switchLightboxPhoto(1);
+                if (e.key === 'ArrowLeft' && lightboxPhotos.length > 1) switchLightboxPhoto(0);
+                return;
+            }
+            if (!pageFlip) return;
+            if (e.key === 'ArrowRight') flipNext();
+            if (e.key === 'ArrowLeft') flipPrev();
+        });
+
+        /* ==========================================================================
+           全版播放沉浸劇院模式 (Full-Bleed Slideshow) 邏輯
+           ========================================================================== */
+        let fbSlideIndex = 0;
+        let fbSlideTimer = null;
+        let isFbPaused = false;
+        let fbHudHideTimer = null;
+
+        function startFullBleedSlideshow() {
+            if (!currentPhotos || !currentPhotos.length) {
+                showToast("目前沒有可播放的作品");
+                return;
+            }
+
+            // 若電子書正在自動翻頁，先暫停書頁自動翻閱，避免背景重複運作
+            if (autoplayTimer) {
+                toggleAutoplay();
+            }
+
+            // 嘗試從目前正在閱讀的書頁照片作為起始張數
+            fbSlideIndex = 0;
+            if (pageFlip) {
+                const currentIdx = pageFlip.getCurrentPageIndex();
+                const allPages = document.querySelectorAll('#flipbook .page');
+                const pageEl = allPages[currentIdx];
+                const imgEl = pageEl ? pageEl.querySelector('img') : null;
+                if (imgEl && imgEl.src) {
+                    const matchedIdx = currentPhotos.findIndex(p => imgEl.src.endsWith(p.url) || p.url === imgEl.src);
+                    if (matchedIdx !== -1) fbSlideIndex = matchedIdx;
+                }
+            }
+
+            const overlay = document.getElementById('fullbleed-slideshow');
+            overlay.classList.remove('hidden');
+
+            // 自動嘗試進入瀏覽器全螢幕以呈現真正最大畫面
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+
+            isFbPaused = false;
+            updateFbPauseButton();
+            renderFullBleedSlide(fbSlideIndex, false);
+            restartFbTimer();
+            bindFbHudAutoHide();
+        }
+
+        function stopFullBleedSlideshow() {
+            clearInterval(fbSlideTimer);
+            fbSlideTimer = null;
+            clearTimeout(fbHudHideTimer);
+
+            const overlay = document.getElementById('fullbleed-slideshow');
+            if (overlay) overlay.classList.add('hidden');
+
+            if (document.fullscreenElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function renderFullBleedSlide(index, withFade = true) {
+            if (!currentPhotos.length) return;
+            fbSlideIndex = ((index % currentPhotos.length) + currentPhotos.length) % currentPhotos.length;
+            const photo = currentPhotos[fbSlideIndex];
+
+            const imgEl = document.getElementById('fb-slide-img');
+            const counterEl = document.getElementById('fb-slide-counter');
+            const captionEl = document.getElementById('fb-slide-caption');
+            const metaEl = document.getElementById('fb-slide-meta');
+
+            const applyContent = () => {
+                imgEl.src = photo.url;
+                counterEl.textContent = `${fbSlideIndex + 1} / ${currentPhotos.length}`;
+                captionEl.textContent = photo.caption || bookTitle;
+                metaEl.textContent = `${photo.dateStr || 'ARCHIVAL'} · ${photo.width} × ${photo.height} PX`;
+            };
+
+            if (withFade) {
+                imgEl.classList.remove('opacity-100');
+                imgEl.classList.add('opacity-0');
+                setTimeout(() => {
+                    applyContent();
+                    imgEl.classList.remove('opacity-0');
+                    imgEl.classList.add('opacity-100');
+                }, 320);
+            } else {
+                applyContent();
+                imgEl.classList.remove('opacity-0');
+                imgEl.classList.add('opacity-100');
+            }
+        }
+
+        function stepFullBleedSlide(delta) {
+            renderFullBleedSlide(fbSlideIndex + delta, true);
+            if (!isFbPaused) restartFbTimer();
+        }
+
+        function toggleFullBleedPause() {
+            isFbPaused = !isFbPaused;
+            updateFbPauseButton();
+            if (isFbPaused) {
+                clearInterval(fbSlideTimer);
+                fbSlideTimer = null;
+            } else {
+                restartFbTimer();
+            }
+        }
+
+        function updateFbPauseButton() {
+            const btn = document.getElementById('fb-pause-btn');
+            if (!btn) return;
+            btn.textContent = isFbPaused ? "繼續播放" : "暫停輪播";
+            btn.className = isFbPaused
+                ? "px-3 py-1 rounded-full bg-white/15 text-amber-200 text-xs tracking-widest font-medium transition cursor-pointer"
+                : "px-3 py-1 rounded-full bg-amber-100 text-stone-900 text-xs tracking-widest font-medium transition cursor-pointer";
+        }
+
+        function restartFbTimer() {
+            clearInterval(fbSlideTimer);
+            fbSlideTimer = setInterval(() => {
+                if (!isFbPaused) {
+                    renderFullBleedSlide(fbSlideIndex + 1, true);
+                }
+            }, 4000);
+        }
+
+        function bindFbHudAutoHide() {
+            const overlay = document.getElementById('fullbleed-slideshow');
+            const topHud = document.getElementById('fb-top-hud');
+            const bottomHud = document.getElementById('fb-bottom-hud');
+            if (!overlay || !topHud || !bottomHud) return;
+
+            const showHud = () => {
+                topHud.classList.remove('opacity-0');
+                bottomHud.classList.remove('opacity-0');
+                clearTimeout(fbHudHideTimer);
+                fbHudHideTimer = setTimeout(() => {
+                    if (!overlay.classList.contains('hidden')) {
+                        topHud.classList.add('opacity-0');
+                        bottomHud.classList.add('opacity-0');
+                    }
+                }, 2800);
+            };
+
+            overlay.onmousemove = showHud;
+            overlay.onclick = showHud;
+            showHud();
+        }
+
+        /* ==========================================================================
+           單頁/跨頁照片全版放大檢視燈箱邏輯
+           ========================================================================== */
+        let lightboxPhotos = [];
+
+        function openCurrentPageLightbox() {
+            if (!pageFlip) return;
+
+            // 若正在進行自動輪播翻頁，點選全版時立即停止輪播並恢復播放按鈕狀態
+            if (autoplayTimer) {
+                toggleAutoplay();
+            }
+
+            const currentIdx = pageFlip.getCurrentPageIndex();
+            const total = pageFlip.getPageCount();
+            const allPages = document.querySelectorAll('#flipbook .page');
+
+            // 判斷當前可見的頁面索引 (封面/封底為單頁，內頁為左右雙頁)
+            const visibleIndices = [currentIdx];
+            if (currentIdx > 0 && currentIdx < total - 1 && currentIdx + 1 < total) {
+                visibleIndices.push(currentIdx + 1);
+            }
+
+            // 從可見書頁中擷取不重複的照片資訊
+            const extracted = [];
+            const seenUrls = new Set();
+
+            visibleIndices.forEach((pIdx) => {
+                const pageEl = allPages[pIdx];
+                if (!pageEl) return;
+                const imgEl = pageEl.querySelector('img');
+                if (imgEl && imgEl.src && !seenUrls.has(imgEl.src)) {
+                    seenUrls.add(imgEl.src);
+                    const matched = currentPhotos.find(p => imgEl.src.endsWith(p.url) || p.url === imgEl.src);
+                    extracted.push({
+                        url: imgEl.src,
+                        caption: matched ? matched.caption : (imgEl.alt || bookTitle),
+                        meta: matched ? `${matched.dateStr || 'ARCHIVAL'} · ${matched.width} × ${matched.height} PX` : bookTitle
+                    });
+                }
+            });
+
+            if (!extracted.length) {
+                showToast("目前書頁無可全版檢視的照片");
+                return;
+            }
+
+            lightboxPhotos = extracted;
+            const switchGroup = document.getElementById('lightbox-switch-group');
+            if (lightboxPhotos.length > 1) {
+                switchGroup.classList.remove('hidden');
+            } else {
+                switchGroup.classList.add('hidden');
+            }
+
+            switchLightboxPhoto(0);
+            document.getElementById('photo-lightbox').classList.remove('hidden');
+        }
+
+        function switchLightboxPhoto(index) {
+            const item = lightboxPhotos[index];
+            if (!item) return;
+
+            document.getElementById('lightbox-img').src = item.url;
+            document.getElementById('lightbox-caption').textContent = item.caption;
+            document.getElementById('lightbox-meta').textContent = item.meta;
+
+            const btnLeft = document.getElementById('lb-btn-left');
+            const btnRight = document.getElementById('lb-btn-right');
+            if (index === 0) {
+                btnLeft.className = "px-3.5 py-1 rounded-full text-xs tracking-widest transition cursor-pointer bg-amber-100 text-stone-900 font-medium";
+                btnRight.className = "px-3.5 py-1 rounded-full text-xs tracking-widest transition cursor-pointer text-stone-300 hover:text-white";
+            } else {
+                btnLeft.className = "px-3.5 py-1 rounded-full text-xs tracking-widest transition cursor-pointer text-stone-300 hover:text-white";
+                btnRight.className = "px-3.5 py-1 rounded-full text-xs tracking-widest transition cursor-pointer bg-amber-100 text-stone-900 font-medium";
+            }
+        }
+
+        function closePhotoLightbox() {
+            document.getElementById('photo-lightbox').classList.add('hidden');
+        }
+
+        /* ==========================================================================
+           互動控制函式 (翻頁、主題切換、音效、目錄、全螢幕)
+           ========================================================================== */
+
+        function flipNext() {
+            if (pageFlip) pageFlip.flipNext();
+        }
+
+        function flipPrev() {
+            if (pageFlip) pageFlip.flipPrev();
+        }
+
+        function jumpToPage(pageIndex) {
+            if (pageFlip) {
+                pageFlip.flip(pageIndex);
+                toggleDrawer(false);
+            }
+        }
+
+        function updatePageIndicator(index) {
+            if (!pageFlip) return;
+            const total = pageFlip.getPageCount();
+            const indicator = document.getElementById('page-indicator');
+            if (index === 0) {
+                indicator.textContent = "COVER";
+            } else if (index >= total - 1) {
+                indicator.textContent = "BACK COVER";
+            } else {
+                indicator.textContent = `${index} / ${total - 2}`;
+            }
+        }
+
+        /**
+         * 一鍵切換三大高尚視覺主題 (文學誌 / 美術館 / 暗夜)
+         */
+        function setTheme(themeName) {
+            document.documentElement.setAttribute('data-theme', themeName);
+            
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                const isTarget = btn.getAttribute('data-theme-btn') === themeName;
+                if (isTarget) {
+                    btn.className = "theme-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs tracking-wider transition-all cursor-pointer bg-amber-100 text-stone-900 font-medium shadow-sm";
+                } else {
+                    btn.className = "theme-btn shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs tracking-wider transition-all cursor-pointer text-stone-300 hover:text-white";
+                }
+            });
+        }
+
+        /**
+         * 切換圖說與頁碼顯示狀態
+         */
+        function toggleCaptions() {
+            document.body.classList.toggle('hide-captions');
+            const btn = document.getElementById('btn-caption');
+            const isHidden = document.body.classList.contains('hide-captions');
+            btn.classList.toggle('text-amber-200', !isHidden);
+            btn.classList.toggle('text-stone-500', isHidden);
+        }
+
+        /**
+         * 使用 Tone.js 合成極輕微擬真紙張翻動摩擦聲 (無需外部音檔)
+         */
+        async function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            document.getElementById('icon-sound-off').classList.toggle('hidden', isSoundEnabled);
+            document.getElementById('icon-sound-on').classList.toggle('hidden', !isSoundEnabled);
+
+            if (isSoundEnabled && !paperSynth) {
+                await Tone.start();
+                // 使用粉紅噪音搭配帶通濾波器模擬厚磅美術紙滑動聲
+                const filter = new Tone.Filter(1100, "bandpass").toDestination();
+                filter.Q.value = 1.4;
+                paperSynth = new Tone.NoiseSynth({
+                    noise: { type: "pink" },
+                    envelope: { attack: 0.06, decay: 0.22, sustain: 0, release: 0.1 }
+                }).connect(filter);
+                paperSynth.volume.value = -16; // 保持極度輕柔典雅的音量
+            }
+            if (isSoundEnabled) playPaperFlipSound();
+        }
+
+        function playPaperFlipSound() {
+            if (isSoundEnabled && paperSynth) {
+                try {
+                    paperSynth.triggerAttackRelease("16n");
+                } catch (e) {}
+            }
+        }
+
+        /* ==========================================================================
+           背景音樂 (BGM) 自動載入與輪播控制邏輯
+           ========================================================================== */
+        function setupBgmPlaylist(tracks, autoStart = true) {
+            bgmPlaylist = tracks;
+            currentBgmIndex = 0;
+
+            const group = document.getElementById('bgm-control-group');
+            const nextBtn = document.getElementById('btn-bgm-next');
+            if (group) group.classList.remove('hidden');
+            if (nextBtn) nextBtn.classList.toggle('hidden', bgmPlaylist.length <= 1);
+
+            if (autoStart && bgmPlaylist.length > 0) {
+                playBgmAtIndex(0, true);
+            } else {
+                updateBgmUI();
+            }
+        }
+
+        function playBgmAtIndex(index, isAutoStart = false) {
+            if (!bgmPlaylist.length) return;
+            currentBgmIndex = ((index % bgmPlaylist.length) + bgmPlaylist.length) % bgmPlaylist.length;
+            const track = bgmPlaylist[currentBgmIndex];
+
+            bgmAudio.src = track.url;
+            bgmAudio.play().then(() => {
+                isBgmPlaying = true;
+                bgmPendingGesture = false;
+                updateBgmUI();
+            }).catch(() => {
+                // 瀏覽器自動播放政策限制：待使用者首次點擊或翻頁互動時立即自動開始播放
+                isBgmPlaying = false;
+                updateBgmUI();
+                if (isAutoStart && !bgmPendingGesture) {
+                    bgmPendingGesture = true;
+                    const resumeOnGesture = () => {
+                        if (bgmPendingGesture && bgmPlaylist.length > 0) {
+                            bgmPendingGesture = false;
+                            playBgmAtIndex(currentBgmIndex, false);
+                        }
+                        document.removeEventListener('pointerdown', resumeOnGesture);
+                        document.removeEventListener('keydown', resumeOnGesture);
+                    };
+                    document.addEventListener('pointerdown', resumeOnGesture, { once: true });
+                    document.addEventListener('keydown', resumeOnGesture, { once: true });
+                }
+            });
+        }
+
+        function toggleBgm() {
+            if (!bgmPlaylist.length) return;
+            bgmPendingGesture = false;
+
+            if (isBgmPlaying) {
+                bgmAudio.pause();
+                isBgmPlaying = false;
+                updateBgmUI();
+            } else {
+                if (!bgmAudio.src) {
+                    playBgmAtIndex(currentBgmIndex, false);
+                } else {
+                    bgmAudio.play().then(() => {
+                        isBgmPlaying = true;
+                        updateBgmUI();
+                    }).catch(() => {});
+                }
+            }
+        }
+
+        function playNextBgm(fromEnded = false) {
+            if (!bgmPlaylist.length) return;
+            const nextIdx = (currentBgmIndex + 1) % bgmPlaylist.length;
+            if (fromEnded || isBgmPlaying) {
+                playBgmAtIndex(nextIdx, false);
+            } else {
+                currentBgmIndex = nextIdx;
+                bgmAudio.src = bgmPlaylist[currentBgmIndex].url;
+                updateBgmUI();
+            }
+        }
+
+        function updateBgmUI() {
+            const btn = document.getElementById('btn-bgm');
+            const iconOff = document.getElementById('icon-bgm-off');
+            const iconOn = document.getElementById('icon-bgm-on');
+            const label = document.getElementById('bgm-track-label');
+            if (!btn) return;
+
+            iconOff.classList.toggle('hidden', isBgmPlaying);
+            iconOn.classList.toggle('hidden', !isBgmPlaying);
+            btn.classList.toggle('text-amber-200', isBgmPlaying);
+            btn.classList.toggle('text-stone-400', !isBgmPlaying);
+
+            if (bgmPlaylist.length > 0 && label) {
+                const trackName = bgmPlaylist[currentBgmIndex].name.replace(/\.mp3$/i, '').toUpperCase();
+                label.textContent = `${trackName} (${currentBgmIndex + 1}/${bgmPlaylist.length})`;
+                btn.title = `${isBgmPlaying ? '正在播放' : '已暫停'}：${bgmPlaylist[currentBgmIndex].name}（點擊切換播放/暫停）`;
+            }
+        }
+
+        function stopAndResetBgm() {
+            bgmAudio.pause();
+            bgmAudio.removeAttribute('src');
+            bgmAudio.load();
+            bgmPlaylist = [];
+            currentBgmIndex = 0;
+            isBgmPlaying = false;
+            bgmPendingGesture = false;
+            const group = document.getElementById('bgm-control-group');
+            if (group) group.classList.add('hidden');
+        }
+
+        /**
+         * 自動優雅翻閱模式 (每 3.5 秒自動翻頁，末頁以柔焦淡出淡入重啟封面輪播)
+         */
+        function toggleAutoplay() {
+            const isPlaying = Boolean(autoplayTimer);
+            if (isPlaying) {
+                clearInterval(autoplayTimer);
+                autoplayTimer = null;
+                isLoopResetting = false;
+                const wrapper = document.getElementById('book-wrapper');
+                if (wrapper) wrapper.classList.remove('book-loop-fading');
+                document.getElementById('icon-play').classList.remove('hidden');
+                document.getElementById('icon-pause').classList.add('hidden');
+            } else {
+                document.getElementById('icon-play').classList.add('hidden');
+                document.getElementById('icon-pause').classList.remove('hidden');
+                autoplayTimer = setInterval(() => {
+                    if (!pageFlip || isLoopResetting) return;
+                    const currentIdx = pageFlip.getCurrentPageIndex();
+                    const totalPages = pageFlip.getPageCount();
+                    // 判斷單/雙頁模式下的最後一頁索引：雙頁展開時封底為最後一頁或倒數第二頁
+                    const isPortrait = pageFlip.getSettings().usePortrait;
+                    const lastReachableIndex = isPortrait ? totalPages - 1 : Math.max(0, totalPages - 2);
+
+                    if (currentIdx >= lastReachableIndex) {
+                        // 由封底回到封面時，使用優雅淡出 -> 無動畫切換至封面 -> 淡入過場，避免跨多頁快速倒翻閃爍
+                        smoothLoopToCover();
+                    } else {
+                        pageFlip.flipNext();
+                    }
+                }, 3500);
+            }
+        }
+
+        /**
+         * 輪播由封底回到封面的優雅柔焦淡出淡入轉場
+         */
+        function smoothLoopToCover() {
+            const wrapper = document.getElementById('book-wrapper');
+            if (!wrapper || !pageFlip) return;
+
+            isLoopResetting = true;
+            wrapper.classList.add('book-loop-fading');
+
+            setTimeout(() => {
+                if (!pageFlip) {
+                    isLoopResetting = false;
+                    return;
+                }
+                // 直接靜默定位至第 0 頁封面 (避免 StPageFlip 跨頁倒翻動畫造成的視覺閃爍與殘影)
+                try {
+                    pageFlip.turnToPage(0);
+                    updatePageIndicator(0);
+                } catch (e) {
+                    pageFlip.flip(0);
+                }
+
+                // 等待 DOM 完成封面重繪後再柔和淡入
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        wrapper.classList.remove('book-loop-fading');
+                        isLoopResetting = false;
+                    }, 60);
+                });
+            }, 460);
+        }
+
+        /**
+         * 縮圖目錄抽屜開關與渲染
+         */
+        function toggleDrawer(forceState) {
+            const drawer = document.getElementById('thumbnail-drawer');
+            const shouldOpen = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+            drawer.classList.toggle('hidden', !shouldOpen);
+        }
+
+        function renderThumbnailDrawer(tocItems) {
+            const grid = document.getElementById('thumbnail-grid');
+            document.getElementById('drawer-subtitle').textContent = `${bookTitle} · 共 ${currentPhotos.length} 幅作品`;
+            
+            grid.innerHTML = tocItems.map(item => `
+                <div onclick="jumpToPage(${item.pageIndex})" class="group cursor-pointer bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg p-2 transition-all">
+                    <div class="aspect-[4/3] w-full overflow-hidden rounded bg-black/40 mb-2">
+                        <img src="${item.thumb}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy">
+                    </div>
+                    <p class="text-[11px] text-amber-100/90 truncate tracking-wider">${escapeHtml(item.title)}</p>
+                    <p class="text-[9px] text-stone-400 truncate mt-0.5">${escapeHtml(item.sub)}</p>
+                </div>
+            `).join('');
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function resetToHome() {
+            if (autoplayTimer) toggleAutoplay();
+            stopAndResetBgm();
+            cleanupObjectUrls();
+            document.getElementById('reader-stage').classList.add('hidden');
+            document.getElementById('welcome-screen').classList.remove('hidden');
+            document.getElementById('folder-input').value = '';
+        }
+
+        /* ==========================================================================
+           文字淨化與工具函式
+           ========================================================================== */
+        function cleanTitleText(raw) {
+            return raw.replace(/[-_]+/g, ' ').trim() || "PRIVATE COLLECTION";
+        }
+
+        function cleanCaptionText(filename) {
+            // 移除副檔名，並將底線轉為優雅空格
+            return filename
+                .replace(/\.[^/.]+$/, "")
+                .replace(/[_-]+/g, " ")
+                .trim();
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        function cleanupObjectUrls() {
+            objectUrls.forEach(url => URL.revokeObjectURL(url));
+            objectUrls = [];
+        }
+
+        function showLoading(show, text = "") {
+            const el = document.getElementById('loading-overlay');
+            if (text) document.getElementById('loading-status').textContent = text;
+            el.classList.toggle('hidden', !show);
+        }
+
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.className = "fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-amber-100 border border-amber-400/30 px-6 py-3 rounded-full text-xs tracking-widest shadow-2xl";
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+    </script>
+</body>
+</html>

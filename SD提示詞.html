@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>詩意詠唱工坊 — L'Atelier de Prompt (Makoto Shinkai Style)</title>
+
+  <!-- Google Fonts: 襯線藝術字體與現代無襯線體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@300;500;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+            display: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'],
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            obsidian: '#0B0B0D',
+            charcoal: '#131317',
+            parchment: '#F7F5F0',
+            ivory: '#FDFBF7',
+            champagne: '#C8A97E',
+            bronze: '#9A7B4F',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 防止主題閃爍 (與 index.html 共用 atelier_theme 記憶) -->
+  <script>
+    if (localStorage.getItem('atelier_theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+
+  <style>
+    /* 細膩美術紙張噪點紋理 */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+    .dark .paper-grain {
+      opacity: 0.045;
+    }
+
+    /* 游標追隨柔光光暈 */
+    #ambientGlow {
+      position: fixed;
+      width: 680px;
+      height: 680px;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(200, 169, 126, 0.11) 0%, rgba(200, 169, 126, 0) 70%);
+      z-index: 0;
+      transition: opacity 0.5s ease;
+    }
+    html:not(.dark) #ambientGlow {
+      background: radial-gradient(circle, rgba(154, 123, 79, 0.09) 0%, rgba(154, 123, 79, 0) 70%);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(154, 123, 79, 0.35); border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: rgba(200, 169, 126, 0.25); }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(200, 169, 126, 0.5); }
+
+    /* 策展標籤 (Chip) 選取質感 */
+    .chip-label {
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .chip-checkbox:checked + .chip-label {
+      background-color: rgba(154, 123, 79, 0.14);
+      color: #7c5e34;
+      border-color: #9A7B4F;
+      box-shadow: 0 2px 10px -2px rgba(154, 123, 79, 0.22);
+    }
+    .dark .chip-checkbox:checked + .chip-label {
+      background-color: rgba(200, 169, 126, 0.18);
+      color: #F3E5AB;
+      border-color: #C8A97E;
+      box-shadow: 0 2px 12px -2px rgba(200, 169, 126, 0.2);
+    }
+    .chip-checkbox:checked + .chip-label .chip-en {
+      color: #9A7B4F;
+      opacity: 1;
+    }
+    .dark .chip-checkbox:checked + .chip-label .chip-en {
+      color: #C8A97E;
+      opacity: 1;
+    }
+
+    /* 進場漸顯動畫 */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      opacity: 0;
+      animation: fadeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-parchment dark:bg-obsidian text-stone-800 dark:text-stone-200 font-sans min-h-screen flex flex-col selection:bg-champagne/30 selection:text-champagne transition-colors duration-500 overflow-x-hidden relative">
+
+  <!-- 紙張微粒肌理與游標光暈 -->
+  <div class="paper-grain"></div>
+  <div id="ambientGlow" class="hidden md:block"></div>
+
+  <!-- 頂部極簡策展導航列 -->
+  <header class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-7 pb-4 flex items-center justify-between border-b border-stone-300/60 dark:border-stone-800/80 animate-fade-up" style="animation-delay: 0.05s;">
+    <div class="flex items-center space-x-4">
+      <a href="index.html" class="group flex items-center space-x-2.5 text-xs tracking-[0.2em] uppercase text-stone-500 dark:text-stone-400 hover:text-bronze dark:hover:text-champagne transition-colors" title="返回光影策展工坊首頁">
+        <i class="fa-solid fa-arrow-left text-[10px] transition-transform group-hover:-translate-x-1"></i>
+        <span class="font-display text-sm tracking-[0.2em]">L'ATELIER DE LUMIÈRE</span>
+      </a>
+      <span class="text-stone-300 dark:text-stone-700">/</span>
+      <span class="font-display italic text-sm text-bronze dark:text-champagne tracking-wider hidden sm:inline">Prompt Pavilion</span>
+    </div>
+
+    <div class="flex items-center space-x-4">
+      <span class="hidden md:inline-flex items-center space-x-2 text-[11px] tracking-widest text-stone-500 dark:text-stone-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-bronze dark:bg-champagne"></span>
+        <span>Makoto Shinkai Aesthetic Engine</span>
+      </span>
+
+      <!-- 主題切換按鈕 -->
+      <button id="themeToggle" type="button" title="切換曜石暗夜 / 宣紙晨光" class="flex items-center space-x-2 px-3 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-ivory/80 dark:bg-charcoal/80 hover:border-bronze dark:hover:border-champagne text-xs tracking-wider text-stone-600 dark:text-stone-300 transition-all">
+        <i class="fa-solid fa-sun text-champagne hidden dark:inline text-xs"></i>
+        <i class="fa-solid fa-moon text-bronze inline dark:hidden text-xs"></i>
+        <span class="hidden dark:inline text-[11px]">晨光</span>
+        <span class="inline dark:hidden text-[11px]">暗夜</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 策展前言與靈感快選列 (Hero & Presets) -->
+  <section class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-10 pb-8 border-b border-stone-300/50 dark:border-stone-800/70 animate-fade-up" style="animation-delay: 0.12s;">
+    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+      <div class="max-w-2xl space-y-3">
+        <p class="font-display italic text-lg sm:text-xl text-bronze dark:text-champagne tracking-wide">
+          L'Atelier de Prompt — 新海誠光影美學詠唱室
+        </p>
+        <h1 class="font-serif text-2xl sm:text-4xl font-light tracking-[0.08em] text-stone-900 dark:text-stone-50 leading-snug">
+          Stable Diffusion 繪圖提示詞生成器
+        </h1>
+        <p class="text-xs sm:text-sm font-light text-stone-600 dark:text-stone-400 leading-relaxed tracking-wide">
+          以繁星、雲海與斜陽為筆觸，透過模組化人物年齡、五官神韻、校園日常與電影級景別構圖，編織純淨而精準的英文繪圖提示詞。
+        </p>
+      </div>
+
+      <!-- 靈感隨機與經典場景範例列 -->
+      <div class="flex flex-col items-start lg:items-end gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="randomizeAll()" class="px-4 py-2 rounded-full border border-bronze dark:border-champagne bg-bronze/15 dark:bg-champagne/20 hover:bg-bronze/25 dark:hover:bg-champagne/30 text-bronze dark:text-champagne text-xs font-medium tracking-wider transition-all flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-dice text-xs"></i>
+            <span>一鍵隨機靈感</span>
+          </button>
+          <button onclick="randomizeSolo()" class="px-3.5 py-2 rounded-full border border-stone-300/90 dark:border-stone-700/90 bg-ivory/80 dark:bg-charcoal/80 hover:border-bronze dark:hover:border-champagne text-stone-700 dark:text-stone-300 text-xs tracking-wider transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-user text-[11px] text-bronze dark:text-champagne"></i>
+            <span>隨機單人</span>
+          </button>
+          <button onclick="randomizeDuo()" class="px-3.5 py-2 rounded-full border border-stone-300/90 dark:border-stone-700/90 bg-ivory/80 dark:bg-charcoal/80 hover:border-bronze dark:hover:border-champagne text-stone-700 dark:text-stone-300 text-xs tracking-wider transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-user-group text-[11px] text-bronze dark:text-champagne"></i>
+            <span>隨機雙人</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="font-display italic text-stone-400 dark:text-stone-500 mr-1">Curated Scenes:</span>
+          <button onclick="loadPreset('rooftop')" class="px-3 py-1 rounded-full border border-stone-300/70 dark:border-stone-800 bg-ivory/60 dark:bg-charcoal/60 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-all">
+            I. 校園天台
+          </button>
+          <button onclick="loadPreset('street')" class="px-3 py-1 rounded-full border border-stone-300/70 dark:border-stone-800 bg-ivory/60 dark:bg-charcoal/60 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-all">
+            II. 懷舊老街巷
+          </button>
+          <button onclick="loadPreset('library')" class="px-3 py-1 rounded-full border border-stone-300/70 dark:border-stone-800 bg-ivory/60 dark:bg-charcoal/60 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-all">
+            III. 師生圖書館
+          </button>
+          <button onclick="loadPreset('solo_window')" class="px-3 py-1 rounded-full border border-stone-300/70 dark:border-stone-800 bg-ivory/60 dark:bg-charcoal/60 hover:border-bronze dark:hover:border-champagne text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-all">
+            IV. 窗邊獨處
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主工作區 (Main Content Layout) -->
+  <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-6 sm:px-10 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+    <!-- 左側策展控制面板 (Left Column: 7/12) -->
+    <section class="lg:col-span-7 xl:col-span-8 space-y-8">
+
+      <!-- I. 核心畫風基調 (Core Style Block) -->
+      <article class="rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 p-6 sm:p-7 shadow-sm animate-fade-up" style="animation-delay: 0.18s;">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-stone-200/80 dark:border-stone-800/80">
+          <div class="flex items-baseline gap-3">
+            <span class="font-display italic text-xl text-bronze dark:text-champagne">I. Essence</span>
+            <h2 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 tracking-wider">核心光影與畫風基調</h2>
+          </div>
+          <label class="inline-flex items-center cursor-pointer gap-2.5">
+            <input type="checkbox" id="enableCoreStyle" class="sr-only peer" checked onchange="updatePrompt()">
+            <div class="relative w-9 h-5 bg-stone-300 dark:bg-stone-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ivory dark:after:bg-obsidian after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-bronze dark:peer-checked:bg-champagne"></div>
+            <span class="text-xs tracking-wider text-stone-500 dark:text-stone-400">納入基底</span>
+          </label>
+        </div>
+
+        <p class="text-xs font-light text-stone-500 dark:text-stone-400 mb-3 tracking-wide">
+          預設注入新海誠電影美學、通透蒼穹、丁達爾光暈與高解析手繪質感關鍵詞：
+        </p>
+        <div class="bg-parchment/80 dark:bg-obsidian/75 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800/90 text-xs font-mono text-stone-700 dark:text-stone-300 leading-relaxed" id="coreStyleText">
+          Masterpiece, best quality, anime masterpiece, Makoto Shinkai art style, Your Name movie aesthetic, vibrant blue sky, fluffy white clouds, bright sunlight, dappled light filtering through leaves, lens flare, atmospheric lighting, cinematic composition, 2D hand-drawn aesthetic, vibrant colors, high contrast, detailed shading, clean lines, movie poster quality, 8k resolution, ultra-detailed, sharp focus, depth of field
+        </div>
+      </article>
+
+      <!-- II. 人物塑造與神韻 (Character Details) -->
+      <article class="rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 p-6 sm:p-7 shadow-sm animate-fade-up" style="animation-delay: 0.24s;">
+        <div class="flex items-baseline gap-3 pb-4 mb-6 border-b border-stone-200/80 dark:border-stone-800/80">
+          <span class="font-display italic text-xl text-bronze dark:text-champagne">II. Dramatis Personae</span>
+          <h2 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 tracking-wider">角色塑造與神韻細節</h2>
+        </div>
+
+        <div class="space-y-8">
+          <!-- Character A -->
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-stone-200/60 dark:border-stone-800/60">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full bg-bronze dark:bg-champagne"></span>
+                <span class="font-serif font-medium text-stone-900 dark:text-stone-100 text-sm tracking-wider">【主角 A】Character A</span>
+              </div>
+              <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xs text-stone-500 dark:text-stone-400">年齡 Age</span>
+                  <input type="range" id="charA_age_slider" min="12" max="60" value="17"
+                         class="w-24 h-1 bg-stone-300 dark:bg-stone-700 rounded-lg appearance-none cursor-pointer accent-bronze dark:accent-champagne"
+                         oninput="updateAgeDisplay('charA'); updatePrompt();">
+                  <span id="charA_age_val" class="text-xs font-mono text-bronze dark:text-champagne w-20 text-right">17 歲 (17yo)</span>
+                </div>
+                <label class="inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="enableCharA" class="sr-only peer" checked onchange="updatePrompt()">
+                  <div class="relative w-8 h-4 bg-stone-300 dark:bg-stone-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ivory dark:after:bg-obsidian after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-bronze dark:peer-checked:bg-champagne"></div>
+                </label>
+              </div>
+            </div>
+
+            <div class="space-y-3.5">
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">身份與性別 Gender &amp; Status</span>
+                <div class="flex flex-wrap gap-1.5" id="charA_gender"></div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">髮型輪廓 Hair Style</span>
+                <div class="flex flex-wrap gap-1.5" id="charA_hair"></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">髮色光澤 Hair Color</span>
+                  <div class="flex flex-wrap gap-1.5" id="charA_hair_color"></div>
+                </div>
+                <div>
+                  <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">瞳孔色澤 Eye Color</span>
+                  <div class="flex flex-wrap gap-1.5" id="charA_eye_color"></div>
+                </div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">服裝樣式 Outfit</span>
+                <div class="flex flex-wrap gap-1.5" id="charA_outfit"></div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">獨特面部與身型特徵 Unique Features</span>
+                <div class="flex flex-wrap gap-1.5" id="charA_features"></div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">神情與視線 Expression</span>
+                <div class="flex flex-wrap gap-1.5" id="charA_action"></div>
+              </div>
+              <div class="pt-1">
+                <input type="text" id="charA_custom" placeholder="主角 A 自訂英文細節 (例: carrying yellow shoulder bag, wind blowing hair)"
+                       class="w-full text-xs sm:text-sm px-3.5 py-2.5 bg-parchment/70 dark:bg-obsidian/70 border border-stone-300/80 dark:border-stone-800 rounded-xl text-stone-800 dark:text-stone-200 placeholder-stone-400 dark:placeholder-stone-600 focus:outline-none focus:border-bronze dark:focus:border-champagne transition-colors" oninput="updatePrompt()">
+              </div>
+            </div>
+          </div>
+
+          <!-- Character B (Optional) -->
+          <div class="space-y-4 pt-6 border-t border-stone-200/80 dark:border-stone-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-stone-200/60 dark:border-stone-800/60">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2 h-2 rounded-full border border-bronze dark:border-champagne"></span>
+                <span class="font-serif font-medium text-stone-900 dark:text-stone-100 text-sm tracking-wider">【伴演 B】Character B <span class="font-sans text-xs font-light text-stone-400">(可選啟用)</span></span>
+              </div>
+              <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xs text-stone-500 dark:text-stone-400">年齡 Age</span>
+                  <input type="range" id="charB_age_slider" min="12" max="60" value="17"
+                         class="w-24 h-1 bg-stone-300 dark:bg-stone-700 rounded-lg appearance-none cursor-pointer accent-bronze dark:accent-champagne"
+                         oninput="updateAgeDisplay('charB'); updatePrompt();">
+                  <span id="charB_age_val" class="text-xs font-mono text-bronze dark:text-champagne w-20 text-right">17 歲 (17yo)</span>
+                </div>
+                <label class="inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="enableCharB" class="sr-only peer" onchange="updatePrompt()">
+                  <div class="relative w-8 h-4 bg-stone-300 dark:bg-stone-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ivory dark:after:bg-obsidian after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-bronze dark:peer-checked:bg-champagne"></div>
+                </label>
+              </div>
+            </div>
+
+            <div class="space-y-3.5 opacity-45 pointer-events-none transition-opacity duration-300" id="charBBox">
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">身份與性別 Gender &amp; Status</span>
+                <div class="flex flex-wrap gap-1.5" id="charB_gender"></div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">髮型輪廓 Hair Style</span>
+                <div class="flex flex-wrap gap-1.5" id="charB_hair"></div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">髮色光澤 Hair Color</span>
+                  <div class="flex flex-wrap gap-1.5" id="charB_hair_color"></div>
+                </div>
+                <div>
+                  <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">瞳孔色澤 Eye Color</span>
+                  <div class="flex flex-wrap gap-1.5" id="charB_eye_color"></div>
+                </div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">服裝樣式 Outfit</span>
+                <div class="flex flex-wrap gap-1.5" id="charB_outfit"></div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">獨特面部與身型特徵 Unique Features</span>
+                <div class="flex flex-wrap gap-1.5" id="charB_features"></div>
+              </div>
+              <div>
+                <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">神情與視線 Expression</span>
+                <div class="flex flex-wrap gap-1.5" id="charB_action"></div>
+              </div>
+              <div class="pt-1">
+                <input type="text" id="charB_custom" placeholder="伴演 B 自訂英文細節 (例: holding a hardcover book)"
+                       class="w-full text-xs sm:text-sm px-3.5 py-2.5 bg-parchment/70 dark:bg-obsidian/70 border border-stone-300/80 dark:border-stone-800 rounded-xl text-stone-800 dark:text-stone-200 placeholder-stone-400 dark:placeholder-stone-600 focus:outline-none focus:border-bronze dark:focus:border-champagne transition-colors" oninput="updatePrompt()">
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- III. 角色動態與校園生活 (Campus Life & Interactions) -->
+      <article class="rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 p-6 sm:p-7 shadow-sm animate-fade-up" style="animation-delay: 0.3s;">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4 mb-6 border-b border-stone-200/80 dark:border-stone-800/80">
+          <div class="flex items-baseline gap-3">
+            <span class="font-display italic text-xl text-bronze dark:text-champagne">III. Narrative</span>
+            <h2 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 tracking-wider">角色動態與日常敘事</h2>
+          </div>
+          <span class="text-[11px] tracking-wider text-stone-400 dark:text-stone-500">單人獨處與雙人互動</span>
+        </div>
+
+        <div class="space-y-6">
+          <div>
+            <span class="text-xs font-medium text-bronze dark:text-champagne tracking-wider block mb-2">
+              單人生活詩篇 Single Character Campus Life
+            </span>
+            <div class="flex flex-wrap gap-1.5" id="char_solo_action"></div>
+          </div>
+
+          <div class="pt-5 border-t border-stone-200/60 dark:border-stone-800/60">
+            <span class="text-xs font-medium text-bronze dark:text-champagne tracking-wider block mb-2">
+              雙人互動剪影 Dual Character Dynamics
+            </span>
+            <div class="flex flex-wrap gap-1.5" id="char_interaction"></div>
+          </div>
+
+          <div>
+            <input type="text" id="interaction_custom" placeholder="自訂動態或互動英文描述 (例: petting a stray cat, listening to summer rain)"
+                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 bg-parchment/70 dark:bg-obsidian/70 border border-stone-300/80 dark:border-stone-800 rounded-xl text-stone-800 dark:text-stone-200 placeholder-stone-400 dark:placeholder-stone-600 focus:outline-none focus:border-bronze dark:focus:border-champagne transition-colors" oninput="updatePrompt()">
+          </div>
+        </div>
+      </article>
+
+      <!-- IV. 場景光影與電影構圖 (Scene & Composition) -->
+      <article class="rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 p-6 sm:p-7 shadow-sm animate-fade-up" style="animation-delay: 0.36s;">
+        <div class="flex items-baseline gap-3 pb-4 mb-6 border-b border-stone-200/80 dark:border-stone-800/80">
+          <span class="font-display italic text-xl text-bronze dark:text-champagne">IV. Scenography</span>
+          <h2 class="font-serif text-lg font-medium text-stone-900 dark:text-stone-100 tracking-wider">場景光影與電影構圖</h2>
+        </div>
+
+        <div class="space-y-5">
+          <div>
+            <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">地點與空間 Location &amp; Environment</span>
+            <div class="flex flex-wrap gap-1.5" id="scene_location"></div>
+          </div>
+          <div>
+            <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">時序與光線 Time &amp; Lighting</span>
+            <div class="flex flex-wrap gap-1.5" id="scene_time"></div>
+          </div>
+          <div>
+            <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">天象與氛圍 Weather &amp; Atmosphere</span>
+            <div class="flex flex-wrap gap-1.5" id="scene_weather"></div>
+          </div>
+          <div>
+            <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">人物比例與景別 Character Scale &amp; Shot Type</span>
+            <div class="flex flex-wrap gap-1.5" id="scene_scale"></div>
+          </div>
+          <div>
+            <span class="text-[11px] tracking-wider text-stone-500 dark:text-stone-400 block mb-1.5">鏡頭語言與視角 Composition &amp; Camera Angle</span>
+            <div class="flex flex-wrap gap-1.5" id="scene_composition"></div>
+          </div>
+          <div class="pt-1">
+            <input type="text" id="scene_custom" placeholder="自訂場景環境細節 (例: cherry blossoms falling, distant summer fireworks)"
+                   class="w-full text-xs sm:text-sm px-3.5 py-2.5 bg-parchment/70 dark:bg-obsidian/70 border border-stone-300/80 dark:border-stone-800 rounded-xl text-stone-800 dark:text-stone-200 placeholder-stone-400 dark:placeholder-stone-600 focus:outline-none focus:border-bronze dark:focus:border-champagne transition-colors" oninput="updatePrompt()">
+          </div>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- 右側詠唱輸出檢視區 (Right Sticky Column: 5/12) -->
+    <aside class="lg:col-span-5 xl:col-span-4 animate-fade-up" style="animation-delay: 0.22s;">
+      <div class="sticky top-8 space-y-5">
+
+        <div class="rounded-2xl bg-ivory/95 dark:bg-charcoal/95 backdrop-blur-md border border-bronze/50 dark:border-champagne/40 shadow-xl shadow-stone-900/5 dark:shadow-black/50 overflow-hidden">
+          <div class="px-6 py-4 border-b border-stone-200/80 dark:border-stone-800/80 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <i class="fa-solid fa-feather-pointed text-bronze dark:text-champagne text-xs"></i>
+              <span class="font-serif font-medium text-sm tracking-wider text-stone-900 dark:text-stone-100">詠唱提示詞手稿</span>
+            </div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/40 dark:border-champagne/40 text-bronze dark:text-champagne" id="tokenCount">0 tokens</span>
+          </div>
+
+          <div class="p-6 space-y-4">
+            <div class="relative">
+              <textarea id="finalPrompt" readonly rows="13"
+                        class="w-full p-4 bg-parchment dark:bg-obsidian text-stone-800 dark:text-champagne/90 font-mono text-xs sm:text-[13px] rounded-xl border border-stone-300/80 dark:border-stone-800 focus:outline-none resize-none leading-relaxed select-all"></textarea>
+            </div>
+
+            <!-- 操作按鈕群 -->
+            <div class="flex flex-col gap-2.5 pt-1">
+              <button onclick="copyPrompt()" class="w-full py-3 rounded-xl border border-bronze dark:border-champagne bg-bronze dark:bg-champagne text-ivory dark:text-obsidian font-medium tracking-[0.12em] text-xs sm:text-sm hover:opacity-90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-md">
+                <i class="fa-regular fa-copy"></i>
+                <span>複製完整提示詞 (Copy Prompt)</span>
+              </button>
+              <button onclick="resetForm()" class="w-full py-2.5 rounded-xl border border-stone-300/80 dark:border-stone-800 bg-transparent hover:border-stone-400 dark:hover:border-stone-600 text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200 text-xs tracking-wider transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                <span>重置所有選單</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 複製成功提示 Toast -->
+        <div id="toast" class="hidden rounded-xl border border-bronze/60 dark:border-champagne/60 bg-ivory dark:bg-charcoal px-4 py-3 shadow-lg flex items-center gap-2.5 text-xs tracking-wider text-bronze dark:text-champagne">
+          <i class="fa-solid fa-check"></i>
+          <span>已將詠唱提示詞複製至剪貼簿</span>
+        </div>
+
+        <!-- 策展手記小提示 -->
+        <div class="rounded-2xl border border-stone-300/60 dark:border-stone-800/80 bg-ivory/60 dark:bg-charcoal/50 p-5 text-xs font-light text-stone-600 dark:text-stone-400 space-y-2 leading-relaxed">
+          <div class="font-display italic text-sm text-bronze dark:text-champagne tracking-wide">
+            Curator's Note — 詠唱手記
+          </div>
+          <p>1. 保持「I. 核心光影與畫風基調」開啟，可穩定呈現新海誠作品特有的高反差雲海與丁達爾光線。</p>
+          <p>2. 系統會自動過濾重複關鍵詞並依權重順序排列，複選多個標籤依然維持簡潔。</p>
+          <p>3. 善用「一鍵隨機靈感」可快速探索單人靜謐或雙人邂逅的跨年齡層構圖。</p>
+        </div>
+
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- 底部策展落款 -->
+  <footer class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 py-8 border-t border-stone-300/60 dark:border-stone-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 dark:text-stone-500 tracking-wider">
+    <div class="font-display italic text-sm text-stone-600 dark:text-stone-400">
+      "Even if words disappear, the light and scenery remain in memory."
+    </div>
+    <div class="flex items-center gap-4">
+      <a href="index.html" class="hover:text-bronze dark:hover:text-champagne transition-colors">返回工坊首頁</a>
+      <span>•</span>
+      <span>Makoto Shinkai Anime Aesthetic Helper</span>
+    </div>
+  </footer>
+
+  <!-- JavaScript Application Logic -->
+  <script>
+    // 1. 深色（曜石暗夜）與淺色（宣紙晨光）主題切換
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('atelier_theme', isDark ? 'dark' : 'light');
+    });
+
+    // 2. 游標跟隨柔光效果
+    const ambientGlow = document.getElementById('ambientGlow');
+    window.addEventListener('mousemove', (e) => {
+      ambientGlow.style.left = `${e.clientX}px`;
+      ambientGlow.style.top = `${e.clientY}px`;
+    });
+
+    // Bilingual Preset Options Configuration
+    const optionsData = {
+      charA: {
+        gender: [
+          { zh: '日本高中生', en: 'Japanese high school student' },
+          { zh: '男孩子', en: 'boy' },
+          { zh: '女孩子', en: 'girl' },
+          { zh: '男性/男老師', en: 'male teacher' },
+          { zh: '女性/女老師', en: 'female teacher' },
+          { zh: '成年男性', en: 'adult male' },
+          { zh: '成年女性', en: 'adult female' }
+        ],
+        hairColor: [
+          { zh: '自然黑髮', en: 'natural black hair' },
+          { zh: '深棕髮', en: 'dark brown hair' },
+          { zh: '茶色髮', en: 'chestnut brown hair' },
+          { zh: '亞麻灰棕', en: 'ash brown hair' },
+          { zh: '柔和粉棕', en: 'soft pinkish hair' },
+          { zh: '金髮', en: 'blonde hair' },
+          { zh: '海軍藍髮', en: 'navy blue hair' }
+        ],
+        eyeColor: [
+          { zh: '深棕瞳', en: 'dark brown eyes' },
+          { zh: '琥珀色瞳', en: 'amber eyes' },
+          { zh: '湛藍瞳', en: 'bright blue eyes' },
+          { zh: '翠綠瞳', en: 'emerald green eyes' },
+          { zh: '紫羅蘭瞳', en: 'violet eyes' }
+        ],
+        hair: [
+          { zh: '刺刺黑髮', en: 'spiky hair' },
+          { zh: '長髮', en: 'long hair' },
+          { zh: '短髮', en: 'short hair' },
+          { zh: '雙馬尾', en: 'twin tails' },
+          { zh: '紅絲帶雙馬尾', en: 'twin tails with red ribbon' },
+          { zh: '凌亂髮型', en: 'messy hair' },
+          { zh: '油頭/梳後髮', en: 'slicked-back hair' },
+          { zh: '成熟中分', en: 'side-parted medium hair' },
+          { zh: '低馬尾', en: 'low ponytail' },
+          { zh: '包頭/盤髮', en: 'hair bun' },
+          { zh: '眼鏡短髮', en: 'bob cut' },
+          { zh: '優雅大波浪', en: 'elegant wavy hair' }
+        ],
+        features: [
+          { zh: '獨立面部視覺特徵', en: 'unique facial features, distinctive face' },
+          { zh: '清秀可愛雀斑', en: 'subtle freckles across nose' },
+          { zh: '圓潤大眼', en: 'large expressive eyes' },
+          { zh: '垂眼/溫柔眼神', en: 'droopy gentle eyes' },
+          { zh: '貓系銳彩眼神', en: 'cat-like sharp eyes' },
+          { zh: '可愛小虎牙', en: 'cute single fang' },
+          { zh: '嬌小苗條身型', en: 'petite slender build' },
+          { zh: '高挑體型', en: 'tall athletic build' },
+          { zh: '戴圓框眼鏡', en: 'wearing round spectacles' }
+        ],
+        outfit: [
+          { zh: '日本學校制服', en: 'school uniform' },
+          { zh: '休閒服飾', en: 'casual clothes' },
+          { zh: '傳統和服', en: 'traditional kimono' },
+          { zh: '運動制服', en: 'sports uniform' },
+          { zh: '水手服', en: 'sailor suit' },
+          { zh: '正裝西裝套裝', en: 'suit jacket & trousers' },
+          { zh: '女性正裝套裝', en: 'business suit with skirt' },
+          { zh: '西裝外套', en: 'blazer and dress shirt' },
+          { zh: '休閒針織衫', en: 'casual cardigan' },
+          { zh: '實驗室白袍', en: 'white lab coat' },
+          { zh: '體育老師運動服', en: 'tracksuit' }
+        ],
+        action: [
+          { zh: '精緻面部特徵', en: 'detailed facial features' },
+          { zh: '青春容貌', en: 'youthful appearance' },
+          { zh: '成熟優雅特徵', en: 'mature elegant appearance' },
+          { zh: '驚訝表情', en: 'surprised expression' },
+          { zh: '微笑容顏', en: 'smiling' },
+          { zh: '溫柔微笑', en: 'gentle smile' },
+          { zh: '嚴肅認真', en: 'serious face' },
+          { zh: '仰望天空', en: 'looking up' },
+          { zh: '眼神看向別處', en: 'looking away' }
+        ]
+      },
+      charB: {
+        gender: [
+          { zh: '日本高中生', en: 'Japanese high school student' },
+          { zh: '男孩子', en: 'boy' },
+          { zh: '女孩子', en: 'girl' },
+          { zh: '男性/男老師', en: 'male teacher' },
+          { zh: '女性/女老師', en: 'female teacher' },
+          { zh: '成年男性', en: 'adult male' },
+          { zh: '成年女性', en: 'adult female' }
+        ],
+        hairColor: [
+          { zh: '自然黑髮', en: 'natural black hair' },
+          { zh: '深棕髮', en: 'dark brown hair' },
+          { zh: '茶色髮', en: 'chestnut brown hair' },
+          { zh: '亞麻灰棕', en: 'ash brown hair' },
+          { zh: '柔和粉棕', en: 'soft pinkish hair' },
+          { zh: '金髮', en: 'blonde hair' },
+          { zh: '海軍藍髮', en: 'navy blue hair' }
+        ],
+        eyeColor: [
+          { zh: '深棕瞳', en: 'dark brown eyes' },
+          { zh: '琥珀色瞳', en: 'amber eyes' },
+          { zh: '湛藍瞳', en: 'bright blue eyes' },
+          { zh: '翠綠瞳', en: 'emerald green eyes' },
+          { zh: '紫羅蘭瞳', en: 'violet eyes' }
+        ],
+        hair: [
+          { zh: '刺刺黑髮', en: 'spiky hair' },
+          { zh: '長髮', en: 'long hair' },
+          { zh: '短髮', en: 'short hair' },
+          { zh: '雙馬尾', en: 'twin tails' },
+          { zh: '紅絲帶雙馬尾', en: 'twin tails with red ribbon' },
+          { zh: '凌亂髮型', en: 'messy hair' },
+          { zh: '油頭/梳後髮', en: 'slicked-back hair' },
+          { zh: '成熟中分', en: 'side-parted medium hair' },
+          { zh: '低馬尾', en: 'low ponytail' },
+          { zh: '包頭/盤髮', en: 'hair bun' },
+          { zh: '眼鏡短髮', en: 'bob cut' },
+          { zh: '優雅大波浪', en: 'elegant wavy hair' }
+        ],
+        features: [
+          { zh: '獨立面部視覺特徵', en: 'unique facial features, distinctive face' },
+          { zh: '清秀可愛雀斑', en: 'subtle freckles across nose' },
+          { zh: '圓潤大眼', en: 'large expressive eyes' },
+          { zh: '垂眼/溫柔眼神', en: 'droopy gentle eyes' },
+          { zh: '貓系銳利眼神', en: 'cat-like sharp eyes' },
+          { zh: '可愛小虎牙', en: 'cute single fang' },
+          { zh: '嬌小苗條身型', en: 'petite slender build' },
+          { zh: '高挑體型', en: 'tall athletic build' },
+          { zh: '戴圓框眼鏡', en: 'wearing round spectacles' }
+        ],
+        outfit: [
+          { zh: '日本學校制服', en: 'school uniform' },
+          { zh: '休閒服飾', en: 'casual clothes' },
+          { zh: '傳統和服', en: 'traditional kimono' },
+          { zh: '運動制服', en: 'sports uniform' },
+          { zh: '水手服', en: 'sailor suit' },
+          { zh: '正裝西裝套裝', en: 'suit jacket & trousers' },
+          { zh: '女性正裝套裝', en: 'business suit with skirt' },
+          { zh: '西裝外套', en: 'blazer and dress shirt' },
+          { zh: '休閒針織衫', en: 'casual cardigan' },
+          { zh: '實驗室白袍', en: 'white lab coat' },
+          { zh: '體育老師運動服', en: 'tracksuit' }
+        ],
+        action: [
+          { zh: '精緻面部特徵', en: 'detailed facial features' },
+          { zh: '青春容貌', en: 'youthful appearance' },
+          { zh: '成熟優雅特徵', en: 'mature elegant appearance' },
+          { zh: '驚訝表情', en: 'surprised expression' },
+          { zh: '微笑容顏', en: 'smiling' },
+          { zh: '溫柔微笑', en: 'gentle smile' },
+          { zh: '嚴肅認真', en: 'serious face' },
+          { zh: '仰望天空', en: 'looking up' },
+          { zh: '眼神看向別處', en: 'looking away' },
+          { zh: '戴眼鏡', en: 'wearing eyeglasses' }
+        ]
+      },
+      soloAction: [
+        { zh: '靠窗深思/看遠方', en: 'sitting by the window, staring out the window wistfully' },
+        { zh: '圖書館專注看書', en: 'absorbed in reading a book in library' },
+        { zh: '戴耳機聽音樂', en: 'wearing headphones, listening to music, peaceful expression' },
+        { zh: '在筆記本寫字/繪畫', en: 'writing in notebook with a mechanical pencil' },
+        { zh: '天台吃便當', en: 'eating bento box on rooftop, sunny day' },
+        { zh: '靠在欄桿喝飲料', en: 'leaning on rooftop railing, holding a canned drink' },
+        { zh: '走廊上靜靜看雨', en: 'standing at school corridor, looking at rain falling' },
+        { zh: '大樹下乘涼休息', en: 'resting under tree shade, dappled sunlight' },
+        { zh: '叼著吐司快步趕上學', en: 'running to school with toast in mouth, rushing' },
+        { zh: '整理書包/調整肩帶', en: 'adjusting backpack strap, walking' },
+        { zh: '社團畫架前創作', en: 'painting on an easel in art classroom' },
+        { zh: '吹奏樂器/練習音樂', en: 'practicing musical instrument, brass/flute' },
+        { zh: '運動揮汗/籃球排球', en: 'playing sports, sweat droplets, athletic pose' },
+        { zh: '天台感受微風撫面', en: 'hair blowing in wind, standing on high rooftop' },
+        { zh: '調整圍巾/防寒手勢', en: 'adjusting warm scarf around neck, winter clothes' },
+        { zh: '看著手機訊息發呆', en: 'looking down at smartphone, ambient glow' },
+        { zh: '逗弄校園野貓', en: 'squatting down to pet a stray cat near school gate' }
+      ],
+      interaction: [
+        { zh: '相互對視', en: 'looking at each other' },
+        { zh: '手牽手', en: 'holding hands' },
+        { zh: '肩並肩行走', en: 'walking side by side' },
+        { zh: '在屋頂聊天', en: 'talking on the rooftop' },
+        { zh: '共用一把傘', en: 'sharing an umbrella' },
+        { zh: '共用單邊耳機聽歌', en: 'sharing wired earphones, listening to music' },
+        { zh: '拿冰飲料冰對方臉頰', en: 'pressing cold canned drink on cheek playful' },
+        { zh: '腳踏車雙載', en: 'riding bicycle together, girl sitting on rear rack' },
+        { zh: '幫忙拍掉身上的櫻花瓣', en: 'gently brushing off cherry blossom petal from hair' },
+        { zh: '手撐著頭溫柔對視', en: 'resting chin on hand, gazing gently at each other' },
+        { zh: '借筆記/討論功課', en: 'pointing at notebook, discussing homework' },
+        { zh: '奔跑追逐', en: 'running together, chasing each other' },
+        { zh: '靠在一起讀書', en: 'studying together, side by side' },
+        { zh: '分享便當', en: 'sharing a bento box' },
+        { zh: '一起看夕陽', en: 'watching the sunset together' },
+        { zh: '背對背坐著', en: 'sitting back to back' },
+        { zh: '輕碰手指', en: 'touching fingers lightly' },
+        { zh: '歡笑對談', en: 'laughing together' },
+        { zh: '遞上信件/飲料', en: 'handing over a drink' },
+        { zh: '走廊擦身而過', en: 'passing each other in corridor, lingering glance' },
+        { zh: '文化祭共同佈置攤位', en: 'setting up cultural festival booth together' },
+        { zh: '老師個別輔導/解題', en: 'teacher explaining lesson to student' },
+        { zh: '老師俯身看學生寫題', en: 'teacher leaning down over student desk to guide' },
+        { zh: '老師遞上熱茶/咖啡', en: 'teacher handing hot drink to tired student' },
+        { zh: '幫忙搬運教材/書籍', en: 'student helping carry heavy stack of textbooks' },
+        { zh: '辦公室對談/發回測驗卷', en: 'talking in faculty room, returning exam paper' },
+        { zh: '課後留校輔導', en: 'after-school one-on-one tutoring session' }
+      ],
+      scene: {
+        location: [
+          { zh: '校園天台', en: 'rooftop terrace' },
+          { zh: '櫻花大道 / 校門口', en: 'cherry blossom pathway near school gate, falling petals' },
+          { zh: '圖書館書架通道', en: 'quiet library aisle between tall bookshelves' },
+          { zh: '學校體育館', en: 'school gymnasium, basketball court lines' },
+          { zh: '舊校舍木造走廊', en: 'old wooden school hallway, wooden floor reflection' },
+          { zh: '社團辦公室內部', en: 'cozy clubroom interior, posters and clutter' },
+          { zh: '學園祭 / 文化祭攤位', en: 'school festival booths, colorful banners' },
+          { zh: '積水的中庭 (雨後)', en: 'rainy school courtyard with water puddles' },
+          { zh: '校園音樂教室 / 鋼琴旁', en: 'music classroom with grand piano' },
+          { zh: '火車站 / 月台', en: 'train station platform' },
+          { zh: '教室內部 (課桌椅)', en: 'classroom interior with wooden desks' },
+          { zh: '公園綠地 / 步道', en: 'park' },
+          { zh: '老街巷弄', en: 'narrow residential street' },
+          { zh: '鄉村小鎮', en: 'rural village' },
+          { zh: '現代日本學校屋頂', en: 'modern Japanese school rooftop' },
+          { zh: '傳統日式街區', en: 'traditional Japanese neighborhood' },
+          { zh: '電線桿與電線', en: 'power lines' },
+          { zh: '背景城市天際線', en: 'city skyline in background' },
+          { zh: '茂密綠植與大樹', en: 'lush green trees and plants' }
+        ],
+        time: [
+          { zh: '早晨', en: 'morning' },
+          { zh: '午後斜陽', en: 'afternoon sunlight through window' },
+          { zh: '夕陽晚霞', en: 'sunset' },
+          { zh: '黃昏 Dusk', en: 'dusk' },
+          { zh: '夜晚 Night', en: 'night' },
+          { zh: '黃金光點', en: 'golden hour' },
+          { zh: '陽光璀璨', en: 'bright sunlight' },
+          { zh: '建築斑駁光影', en: 'dappled light filtering through windows' },
+          { zh: '暖橘粉色天空', en: 'warm orange and pink sky' },
+          { zh: '戲劇性光影光線', en: 'dramatic shadows' }
+        ],
+        weather: [
+          { zh: '晴朗 sunny', en: 'sunny' },
+          { zh: '多雲 cloudy', en: 'cloudy' },
+          { zh: '細雨綿綿 rainy', en: 'gentle rain' },
+          { zh: '晴空萬里', en: 'clear sky' },
+          { zh: '櫻花飄落 (櫻吹雪)', en: 'cherry blossom wind, fluttering petals' },
+          { zh: '懷舊氛圍', en: 'nostalgic atmosphere' }
+        ],
+        scale: [
+          { zh: '超遠景 (強調環境)', en: 'extreme long shot, character small in frame' },
+          { zh: '遠景 / 全景 (全身)', en: 'full body shot' },
+          { zh: '3/4身 / 膝蓋以上', en: 'three-quarter body shot, cowboy shot' },
+          { zh: '中景 (2/3半身/腰部以上)', en: 'medium shot, waist up' },
+          { zh: '中近景 (1/3身/胸部以上)', en: 'medium close-up shot, bust shot' },
+          { zh: '近景 / 頭肩特寫', en: 'close-up shot, head and shoulders' },
+          { zh: '面部極特寫', en: 'extreme close-up, face focus' }
+        ],
+        composition: [
+          { zh: '廣角鏡頭', en: 'wide angle shot' },
+          { zh: '平視視角', en: 'eye level shot' },
+          { zh: '俯視角度 (High Angle)', en: 'high angle shot, looking down' },
+          { zh: '仰視角度 (Low Angle)', en: 'low angle shot, looking up' },
+          { zh: '特寫鏡頭', en: 'close-up shot' },
+          { zh: '街道透視構圖', en: 'street perspective' },
+          { zh: '動態構圖', en: 'dynamic composition' },
+          { zh: '電影級光影', en: 'cinematic lighting' },
+          { zh: '暖色調色彩', en: 'warm color palette' },
+          { zh: '淺景深 (背景虛化)', en: 'shallow depth of field, blurred background' }
+        ]
+      }
+    };
+
+    // UI Rendering & Helper Functions
+    function renderChips(containerId, items, prefix) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = items.map((item, index) => {
+        const id = `${prefix}_${index}`;
+        return `
+          <div class="inline-block">
+            <input type="checkbox" id="${id}" value="${item.en}" class="sr-only chip-checkbox" onchange="updatePrompt()">
+            <label for="${id}" class="chip-label cursor-pointer text-xs px-3 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-800 bg-parchment/70 dark:bg-obsidian/60 text-stone-700 dark:text-stone-300 hover:border-bronze/60 dark:hover:border-champagne/50 inline-flex items-center gap-1.5 select-none font-light">
+              <span>${item.zh}</span>
+              <span class="chip-en text-[10px] text-stone-400 dark:text-stone-500 font-mono">(${item.en})</span>
+            </label>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getCheckedValues(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return [];
+      const checkedInputs = container.querySelectorAll('input[type="checkbox"]:checked');
+      return Array.from(checkedInputs).map(cb => cb.value);
+    }
+
+    function setChipChecked(id, checked) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.checked = checked;
+      }
+    }
+
+    function updateAgeDisplay(charPrefix) {
+      const slider = document.getElementById(`${charPrefix}_age_slider`);
+      const valDisplay = document.getElementById(`${charPrefix}_age_val`);
+      if (slider && valDisplay) {
+        const val = slider.value;
+        valDisplay.innerText = `${val} 歲 (${val}yo)`;
+      }
+    }
+
+    // Initialize UI Elements
+    function initUI() {
+      // Render Character A Chips
+      renderChips('charA_gender', optionsData.charA.gender, 'cA_gen');
+      renderChips('charA_hair_color', optionsData.charA.hairColor, 'cA_hcol');
+      renderChips('charA_eye_color', optionsData.charA.eyeColor, 'cA_ecol');
+      renderChips('charA_hair', optionsData.charA.hair, 'cA_hair');
+      renderChips('charA_features', optionsData.charA.features, 'cA_feat');
+      renderChips('charA_outfit', optionsData.charA.outfit, 'cA_outfit');
+      renderChips('charA_action', optionsData.charA.action, 'cA_act');
+
+      // Render Character B Chips
+      renderChips('charB_gender', optionsData.charB.gender, 'cB_gen');
+      renderChips('charB_hair_color', optionsData.charB.hairColor, 'cB_hcol');
+      renderChips('charB_eye_color', optionsData.charB.eyeColor, 'cB_ecol');
+      renderChips('charB_hair', optionsData.charB.hair, 'cB_hair');
+      renderChips('charB_features', optionsData.charB.features, 'cB_feat');
+      renderChips('charB_outfit', optionsData.charB.outfit, 'cB_outfit');
+      renderChips('charB_action', optionsData.charB.action, 'cB_act');
+
+      // Render Solo Actions & Interactions
+      renderChips('char_solo_action', optionsData.soloAction, 'c_solo');
+      renderChips('char_interaction', optionsData.interaction, 'c_inter');
+
+      // Render Scene Chips
+      renderChips('scene_location', optionsData.scene.location, 'sc_loc');
+      renderChips('scene_time', optionsData.scene.time, 'sc_time');
+      renderChips('scene_weather', optionsData.scene.weather, 'sc_wea');
+      renderChips('scene_scale', optionsData.scene.scale, 'sc_scale');
+      renderChips('scene_composition', optionsData.scene.composition, 'sc_comp');
+
+      // Toggle Event Listener for Character B Box
+      const enableCharBCheckbox = document.getElementById('enableCharB');
+      if (enableCharBCheckbox) {
+        enableCharBCheckbox.addEventListener('change', (e) => {
+          const charBBox = document.getElementById('charBBox');
+          if (charBBox) {
+            if (e.target.checked) {
+              charBBox.classList.remove('opacity-45', 'pointer-events-none');
+            } else {
+              charBBox.classList.add('opacity-45', 'pointer-events-none');
+            }
+          }
+          updatePrompt();
+        });
+      }
+
+      // Default Check standard character features
+      setChipChecked('cA_gen_0', true);
+      setChipChecked('cA_feat_0', true);
+
+      updatePrompt();
+    }
+
+    // Main Function: Assemble and Update Prompt
+    function updatePrompt() {
+      const promptParts = [];
+
+      // 1. Core Style
+      const enableCoreEl = document.getElementById('enableCoreStyle');
+      const enableCore = enableCoreEl ? enableCoreEl.checked : true;
+      if (enableCore) {
+        const coreStyleEl = document.getElementById('coreStyleText');
+        if (coreStyleEl) {
+          promptParts.push(coreStyleEl.innerText.trim());
+        }
+      }
+
+      // 2. Character A
+      const enableCharAEl = document.getElementById('enableCharA');
+      const enableCharA = enableCharAEl ? enableCharAEl.checked : true;
+      if (enableCharA) {
+        const ageASlider = document.getElementById('charA_age_slider');
+        const ageA = ageASlider ? ageASlider.value : 17;
+        const charATerms = [
+          `${ageA}yo`,
+          ...getCheckedValues('charA_gender'),
+          ...getCheckedValues('charA_hair_color'),
+          ...getCheckedValues('charA_eye_color'),
+          ...getCheckedValues('charA_hair'),
+          ...getCheckedValues('charA_features'),
+          ...getCheckedValues('charA_outfit'),
+          ...getCheckedValues('charA_action')
+        ];
+        const customAEl = document.getElementById('charA_custom');
+        const customA = customAEl ? customAEl.value.trim() : '';
+        if (customA) charATerms.push(customA);
+
+        if (charATerms.length > 0) {
+          promptParts.push(charATerms.join(', '));
+        }
+      }
+
+      // 3. Character B
+      const enableCharBEl = document.getElementById('enableCharB');
+      const enableCharB = enableCharBEl ? enableCharBEl.checked : false;
+      if (enableCharB) {
+        const ageBSlider = document.getElementById('charB_age_slider');
+        const ageB = ageBSlider ? ageBSlider.value : 17;
+        const charBTerms = [
+          `${ageB}yo`,
+          ...getCheckedValues('charB_gender'),
+          ...getCheckedValues('charB_hair_color'),
+          ...getCheckedValues('charB_eye_color'),
+          ...getCheckedValues('charB_hair'),
+          ...getCheckedValues('charB_features'),
+          ...getCheckedValues('charB_outfit'),
+          ...getCheckedValues('charB_action')
+        ];
+        const customBEl = document.getElementById('charB_custom');
+        const customB = customBEl ? customBEl.value.trim() : '';
+        if (customB) charBTerms.push(customB);
+
+        if (charBTerms.length > 0) {
+          promptParts.push('Two characters, ' + charBTerms.join(', '));
+        }
+      }
+
+      // 4. Character Actions & Interactions
+      const actionTerms = [
+        ...getCheckedValues('char_solo_action'),
+        ...getCheckedValues('char_interaction')
+      ];
+      const customInteractionEl = document.getElementById('interaction_custom');
+      const customInteraction = customInteractionEl ? customInteractionEl.value.trim() : '';
+      if (customInteraction) actionTerms.push(customInteraction);
+
+      if (actionTerms.length > 0) {
+        promptParts.push(actionTerms.join(', '));
+      }
+
+      // 5. Scene & Composition
+      const sceneTerms = [
+        ...getCheckedValues('scene_location'),
+        ...getCheckedValues('scene_time'),
+        ...getCheckedValues('scene_weather'),
+        ...getCheckedValues('scene_scale'),
+        ...getCheckedValues('scene_composition')
+      ];
+      const customSceneEl = document.getElementById('scene_custom');
+      const customScene = customSceneEl ? customSceneEl.value.trim() : '';
+      if (customScene) sceneTerms.push(customScene);
+
+      if (sceneTerms.length > 0) {
+        promptParts.push(sceneTerms.join(', '));
+      }
+
+      // Assemble Final Output Prompt
+      const rawTokens = promptParts.join(', ').split(',').map(t => t.trim()).filter(Boolean);
+      const uniqueTokens = Array.from(new Set(rawTokens));
+      const finalString = uniqueTokens.join(', ');
+
+      const textarea = document.getElementById('finalPrompt');
+      if (textarea) textarea.value = finalString;
+
+      const tokenCountEl = document.getElementById('tokenCount');
+      if (tokenCountEl) tokenCountEl.innerText = `${uniqueTokens.length} tokens`;
+    }
+
+    // Copy Prompt to Clipboard
+    function copyPrompt() {
+      const textarea = document.getElementById('finalPrompt');
+      if (!textarea || !textarea.value) return;
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(textarea.value);
+      } else {
+        textarea.select();
+        document.execCommand('copy');
+      }
+
+      const toast = document.getElementById('toast');
+      if (toast) {
+        toast.classList.remove('hidden');
+        setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2600);
+      }
+    }
+
+    // Reset All Form Fields
+    function resetForm() {
+      const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+      checkboxes.forEach(cb => {
+        if (cb.id === 'enableCoreStyle' || cb.id === 'enableCharA') {
+          cb.checked = true;
+        } else {
+          cb.checked = false;
+        }
+      });
+
+      const textInputs = document.querySelectorAll('input[type="text"]');
+      textInputs.forEach(input => input.value = '');
+
+      const sliderA = document.getElementById('charA_age_slider');
+      if (sliderA) sliderA.value = 17;
+      const sliderB = document.getElementById('charB_age_slider');
+      if (sliderB) sliderB.value = 17;
+
+      updateAgeDisplay('charA');
+      updateAgeDisplay('charB');
+
+      const charBBox = document.getElementById('charBBox');
+      if (charBBox) charBBox.classList.add('opacity-45', 'pointer-events-none');
+
+      setChipChecked('cA_gen_0', true);
+      setChipChecked('cA_feat_0', true);
+
+      updatePrompt();
+    }
+
+    function getRandomIndex(arr) {
+      return Math.floor(Math.random() * arr.length);
+    }
+
+    function randomizeGroup(prefix, count = 1) {
+      const container = document.getElementById(prefix);
+      if (!container) return;
+      const checkboxes = container.querySelectorAll('input[type="checkbox"]');
+      if (checkboxes.length === 0) return;
+
+      checkboxes.forEach(cb => cb.checked = false);
+
+      const picked = new Set();
+      while (picked.size < Math.min(count, checkboxes.length)) {
+        picked.add(getRandomIndex(checkboxes));
+      }
+      picked.forEach(idx => checkboxes[idx].checked = true);
+    }
+
+    function generateRandom(isDuoMode = null) {
+      resetForm();
+
+      const isDuo = isDuoMode !== null ? isDuoMode : Math.random() < 0.5;
+
+      const ageA = Math.floor(Math.random() * (45 - 15 + 1)) + 15;
+      const sliderA = document.getElementById('charA_age_slider');
+      if (sliderA) sliderA.value = ageA;
+      updateAgeDisplay('charA');
+
+      randomizeGroup('charA_gender', 1);
+      randomizeGroup('charA_hair_color', 1);
+      randomizeGroup('charA_eye_color', 1);
+      randomizeGroup('charA_hair', 1);
+      randomizeGroup('charA_features', Math.random() < 0.7 ? 1 : 2);
+      randomizeGroup('charA_outfit', 1);
+      randomizeGroup('charA_action', 1);
+
+      if (isDuo) {
+        const enableCharB = document.getElementById('enableCharB');
+        if (enableCharB) enableCharB.checked = true;
+        const charBBox = document.getElementById('charBBox');
+        if (charBBox) charBBox.classList.remove('opacity-45', 'pointer-events-none');
+
+        const ageB = Math.floor(Math.random() * (45 - 15 + 1)) + 15;
+        const sliderB = document.getElementById('charB_age_slider');
+        if (sliderB) sliderB.value = ageB;
+        updateAgeDisplay('charB');
+
+        randomizeGroup('charB_gender', 1);
+        randomizeGroup('charB_hair_color', 1);
+        randomizeGroup('charB_eye_color', 1);
+        randomizeGroup('charB_hair', 1);
+        randomizeGroup('charB_features', Math.random() < 0.7 ? 1 : 2);
+        randomizeGroup('charB_outfit', 1);
+        randomizeGroup('charB_action', 1);
+
+        randomizeGroup('char_interaction', Math.random() < 0.5 ? 1 : 2);
+      } else {
+        const enableCharB = document.getElementById('enableCharB');
+        if (enableCharB) enableCharB.checked = false;
+        randomizeGroup('char_solo_action', Math.random() < 0.5 ? 1 : 2);
+      }
+
+      randomizeGroup('scene_location', 1);
+      randomizeGroup('scene_time', 1);
+      randomizeGroup('scene_weather', Math.random() < 0.6 ? 1 : 0);
+      randomizeGroup('scene_scale', 1);
+      randomizeGroup('scene_composition', Math.random() < 0.5 ? 1 : 2);
+
+      updatePrompt();
+    }
+
+    function randomizeAll() { generateRandom(null); }
+    function randomizeSolo() { generateRandom(false); }
+    function randomizeDuo() { generateRandom(true); }
+
+    // Load Preset Examples
+    function loadPreset(type) {
+      resetForm();
+
+      if (type === 'rooftop') {
+        const enableCharB = document.getElementById('enableCharB');
+        if (enableCharB) enableCharB.checked = true;
+        const charBBox = document.getElementById('charBBox');
+        if (charBBox) charBBox.classList.remove('opacity-45', 'pointer-events-none');
+
+        setChipChecked('cA_gen_1', true);
+        setChipChecked('cA_hair_0', true);
+        setChipChecked('cA_outfit_0', true);
+
+        setChipChecked('cB_gen_2', true);
+        setChipChecked('cB_hair_4', true);
+        setChipChecked('cB_outfit_0', true);
+
+        setChipChecked('c_inter_0', true);
+        setChipChecked('c_inter_3', true);
+        setChipChecked('sc_loc_0', true);
+        setChipChecked('sc_loc_18', true);
+        setChipChecked('sc_loc_17', true);
+        setChipChecked('sc_time_2', true);
+        setChipChecked('sc_time_8', true);
+        setChipChecked('sc_time_9', true);
+
+        setChipChecked('sc_comp_0', true);
+        setChipChecked('sc_comp_6', true);
+        setChipChecked('sc_comp_7', true);
+
+      } else if (type === 'street') {
+        const enableCharB = document.getElementById('enableCharB');
+        if (enableCharB) enableCharB.checked = true;
+        const charBBox = document.getElementById('charBBox');
+        if (charBBox) charBBox.classList.remove('opacity-45', 'pointer-events-none');
+
+        setChipChecked('cA_gen_1', true);
+        setChipChecked('cA_hair_1', true);
+        setChipChecked('cA_outfit_1', true);
+
+        setChipChecked('cB_gen_2', true);
+        setChipChecked('cB_hair_2', true);
+        setChipChecked('cB_outfit_1', true);
+
+        setChipChecked('c_inter_2', true);
+        setChipChecked('sc_loc_12', true);
+        setChipChecked('sc_loc_15', true);
+        setChipChecked('sc_loc_16', true);
+        setChipChecked('sc_time_0', true);
+        setChipChecked('sc_time_7', true);
+        setChipChecked('sc_wea_5', true);
+
+        setChipChecked('sc_comp_1', true);
+        setChipChecked('sc_comp_5', true);
+        setChipChecked('sc_comp_8', true);
+
+      } else if (type === 'library') {
+        const enableCharB = document.getElementById('enableCharB');
+        if (enableCharB) enableCharB.checked = true;
+        const charBBox = document.getElementById('charBBox');
+        if (charBBox) charBBox.classList.remove('opacity-45', 'pointer-events-none');
+
+        const sliderA = document.getElementById('charA_age_slider');
+        if (sliderA) sliderA.value = 28;
+        updateAgeDisplay('charA');
+        setChipChecked('cA_gen_4', true);
+        setChipChecked('cA_hair_10', true);
+        setChipChecked('cA_outfit_6', true);
+
+        const sliderB = document.getElementById('charB_age_slider');
+        if (sliderB) sliderB.value = 17;
+        updateAgeDisplay('charB');
+        setChipChecked('cB_gen_1', true);
+        setChipChecked('cB_hair_2', true);
+        setChipChecked('cB_outfit_0', true);
+
+        setChipChecked('c_inter_21', true);
+        setChipChecked('c_inter_10', true);
+        setChipChecked('sc_loc_2', true);
+        setChipChecked('sc_time_1', true);
+        setChipChecked('sc_wea_5', true);
+
+        setChipChecked('sc_comp_4', true);
+        setChipChecked('sc_comp_9', true);
+
+      } else if (type === 'solo_window') {
+        const enableCharB = document.getElementById('enableCharB');
+        if (enableCharB) enableCharB.checked = false;
+
+        const sliderA = document.getElementById('charA_age_slider');
+        if (sliderA) sliderA.value = 17;
+        updateAgeDisplay('charA');
+
+        setChipChecked('cA_gen_2', true);
+        setChipChecked('cA_hair_2', true);
+        setChipChecked('cA_outfit_0', true);
+
+        setChipChecked('c_solo_0', true);
+        setChipChecked('c_solo_2', true);
+
+        setChipChecked('sc_loc_10', true);
+        setChipChecked('sc_time_1', true);
+        setChipChecked('sc_time_7', true);
+
+        setChipChecked('sc_comp_9', true);
+        setChipChecked('sc_comp_8', true);
+        setChipChecked('sc_comp_7', true);
+      }
+
+      updatePrompt();
+    }
+
+    window.onload = function() {
+      initUI();
+    };
+  </script>
+</body>
+</html>

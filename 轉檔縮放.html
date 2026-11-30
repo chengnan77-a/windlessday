@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>光影轉檔工坊 — L'Atelier de Format (AVIF / WebP / JPG / PNG / BMP)</title>
+
+  <!-- Google Fonts: 襯線藝術字體與現代無襯線體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@300;500;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome 圖標 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- JSZip 用於批次打包壓縮檔案 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- FileSaver 用於下載檔案 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+  <!-- heic2any 用於瀏覽器端解碼 HEIC/HEIF 圖片 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Noto Serif TC"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+            display: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'],
+            sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            obsidian: '#0B0B0D',
+            charcoal: '#131317',
+            parchment: '#F7F5F0',
+            ivory: '#FDFBF7',
+            champagne: '#C8A97E',
+            bronze: '#9A7B4F',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- 防止重新整理時主題閃爍 (與 index.html 共用 atelier_theme 記憶) -->
+  <script>
+    if (localStorage.getItem('atelier_theme') === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+
+  <style>
+    /* 細膩美術紙張噪點紋理 */
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+    .dark .paper-grain {
+      opacity: 0.045;
+    }
+
+    /* 游標追隨柔光光暈 */
+    #ambientGlow {
+      position: fixed;
+      width: 680px;
+      height: 680px;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(200, 169, 126, 0.11) 0%, rgba(200, 169, 126, 0) 70%);
+      z-index: 0;
+      transition: opacity 0.5s ease;
+    }
+    html:not(.dark) #ambientGlow {
+      background: radial-gradient(circle, rgba(154, 123, 79, 0.09) 0%, rgba(154, 123, 79, 0) 70%);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(154, 123, 79, 0.35); border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: rgba(200, 169, 126, 0.25); }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(200, 169, 126, 0.5); }
+
+    /* 格式卡片選取質感 */
+    .format-card {
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .format-radio:checked + .format-card {
+      background-color: rgba(154, 123, 79, 0.14);
+      color: #7c5e34;
+      border-color: #9A7B4F;
+      box-shadow: 0 2px 10px -2px rgba(154, 123, 79, 0.22);
+    }
+    .dark .format-radio:checked + .format-card {
+      background-color: rgba(200, 169, 126, 0.18);
+      color: #F3E5AB;
+      border-color: #C8A97E;
+      box-shadow: 0 2px 12px -2px rgba(200, 169, 126, 0.2);
+    }
+    .format-radio:checked + .format-card .format-sub {
+      color: #9A7B4F;
+      opacity: 1;
+    }
+    .dark .format-radio:checked + .format-card .format-sub {
+      color: #C8A97E;
+      opacity: 1;
+    }
+
+    /* 進場漸顯動畫 */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      opacity: 0;
+      animation: fadeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-parchment dark:bg-obsidian text-stone-800 dark:text-stone-200 font-sans min-h-screen flex flex-col selection:bg-champagne/30 selection:text-champagne transition-colors duration-500 overflow-x-hidden relative">
+
+  <!-- 紙張微粒肌理與游標光暈 -->
+  <div class="paper-grain"></div>
+  <div id="ambientGlow" class="hidden md:block"></div>
+
+  <!-- 頂部極簡策展導航列 -->
+  <header class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-7 pb-4 flex items-center justify-between border-b border-stone-300/60 dark:border-stone-800/80 animate-fade-up" style="animation-delay: 0.05s;">
+    <div class="flex items-center space-x-4">
+      <a href="index.html" class="group flex items-center space-x-2.5 text-xs tracking-[0.2em] uppercase text-stone-500 dark:text-stone-400 hover:text-bronze dark:hover:text-champagne transition-colors" title="返回光影策展工坊首頁">
+        <i class="fa-solid fa-arrow-left text-[10px] transition-transform group-hover:-translate-x-1"></i>
+        <span class="font-display text-sm tracking-[0.2em]">L'ATELIER DE LUMIÈRE</span>
+      </a>
+      <span class="text-stone-300 dark:text-stone-700">/</span>
+      <span class="font-display italic text-sm text-bronze dark:text-champagne tracking-wider hidden sm:inline">Format Pavilion</span>
+    </div>
+
+    <div class="flex items-center space-x-4">
+      <span class="hidden md:inline-flex items-center space-x-2 text-[11px] tracking-widest text-stone-500 dark:text-stone-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-bronze dark:bg-champagne"></span>
+        <span>100% Client-Side Local Processing</span>
+      </span>
+
+      <!-- 主題切換按鈕 -->
+      <button id="themeToggleBtn" type="button" title="切換曜石暗夜 / 宣紙晨光" class="flex items-center space-x-2 px-3 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-ivory/80 dark:bg-charcoal/80 hover:border-bronze dark:hover:border-champagne text-xs tracking-wider text-stone-600 dark:text-stone-300 transition-all">
+        <i id="themeIconSun" class="fa-solid fa-sun text-champagne hidden dark:inline text-xs"></i>
+        <i id="themeIconMoon" class="fa-solid fa-moon text-bronze inline dark:hidden text-xs"></i>
+        <span class="hidden dark:inline text-[11px]">晨光</span>
+        <span class="inline dark:hidden text-[11px]">暗夜</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 策展前言區 (Hero Header) -->
+  <section class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pt-10 pb-8 border-b border-stone-300/50 dark:border-stone-800/70 animate-fade-up" style="animation-delay: 0.12s;">
+    <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+      <div class="max-w-2xl space-y-3">
+        <p class="font-display italic text-lg sm:text-xl text-bronze dark:text-champagne tracking-wide">
+          L'Atelier de Format — 光影轉檔與縮放暗房
+        </p>
+        <h1 class="font-serif text-2xl sm:text-4xl font-light tracking-[0.08em] text-stone-900 dark:text-stone-50 leading-snug">
+          圖片批次轉檔與尺寸調整工坊
+        </h1>
+        <p class="text-xs sm:text-sm font-light text-stone-600 dark:text-stone-400 leading-relaxed tracking-wide">
+          支援讀入 AVIF、HEIF、HEIC、WebP、JPG、PNG 等次世代與經典影像格式，於本地端無損運算重塑比例，並輸出為 AVIF、WebP、JPG、PNG 或 BMP。
+        </p>
+      </div>
+
+      <!-- 規格標示徽章 -->
+      <div class="flex flex-wrap items-center gap-2 text-[11px] tracking-wider">
+        <span class="px-3 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-800 bg-ivory/70 dark:bg-charcoal/70 text-stone-600 dark:text-stone-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-shield-halved text-bronze dark:text-champagne"></i>
+          <span>純前端本地運算・零雲端上傳</span>
+        </span>
+        <span class="px-3 py-1.5 rounded-full border border-stone-300/80 dark:border-stone-800 bg-ivory/70 dark:bg-charcoal/70 text-stone-600 dark:text-stone-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt text-bronze dark:text-champagne"></i>
+          <span>單張自動直下・多張一鍵 ZIP</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 主工作區 (Main Content Layout) -->
+  <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-6 sm:px-10 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+    <!-- 左側設定控制面板 (5/12 寬度) -->
+    <section class="lg:col-span-5 xl:col-span-4 space-y-6 lg:sticky lg:top-8 animate-fade-up" style="animation-delay: 0.18s;">
+      <div class="rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md border border-stone-300/75 dark:border-stone-800/90 shadow-sm overflow-hidden transition-colors">
+
+        <!-- 面板標題 -->
+        <div class="px-6 py-4 border-b border-stone-200/80 dark:border-stone-800/80 flex items-baseline justify-between">
+          <div class="flex items-baseline gap-2.5">
+            <span class="font-display italic text-lg text-bronze dark:text-champagne">Parameters</span>
+            <h2 class="font-serif text-base font-medium text-stone-900 dark:text-stone-100 tracking-wider">轉換與尺寸參數</h2>
+          </div>
+          <i class="fa-solid fa-sliders text-bronze dark:text-champagne text-xs"></i>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- I. 尺寸縮放模式設定 -->
+          <div class="space-y-3">
+            <label class="flex items-baseline gap-2 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">I.</span>
+              <span class="font-serif font-medium">尺寸調整模式</span>
+            </label>
+            <select id="resizeMode" class="w-full bg-parchment/80 dark:bg-obsidian/80 border border-stone-300/80 dark:border-stone-800 text-stone-800 dark:text-stone-200 text-xs sm:text-sm rounded-xl p-2.5 focus:outline-none focus:border-bronze dark:focus:border-champagne transition-colors">
+              <option value="max-edge" selected>限制最長邊 (保持長寬比)</option>
+              <option value="percentage">按百分比縮放</option>
+              <option value="max-width">限制最大寬度 (保持長寬比)</option>
+              <option value="max-height">限制最大高度 (保持長寬比)</option>
+              <option value="fixed">固定寬度與高度 (強制拉伸)</option>
+              <option value="original">保持原始尺寸 (僅轉換格式)</option>
+            </select>
+
+            <!-- 動態控制輸入框區域 -->
+            <div id="dimensionControls" class="bg-parchment/70 dark:bg-obsidian/65 p-3.5 rounded-xl border border-stone-200/80 dark:border-stone-800/90 text-sm space-y-3">
+              <div id="singleValueInput" class="flex items-center justify-between space-x-3">
+                <span id="singleValueLabel" class="text-xs font-light text-stone-600 dark:text-stone-400 w-20">最長邊:</span>
+                <div class="relative flex-1">
+                  <input type="number" id="targetSingleValue" value="1920" min="1" class="w-full bg-ivory dark:bg-charcoal border border-stone-300/80 dark:border-stone-700 rounded-lg pl-3 pr-8 py-1.5 text-xs sm:text-sm font-mono text-stone-900 dark:text-stone-100 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+                  <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">px</span>
+                </div>
+              </div>
+
+              <div id="percentageInput" class="hidden flex items-center justify-between space-x-3">
+                <span class="text-xs font-light text-stone-600 dark:text-stone-400 w-20">縮放比例:</span>
+                <div class="relative flex-1">
+                  <input type="number" id="targetPercentage" value="50" min="1" max="500" class="w-full bg-ivory dark:bg-charcoal border border-stone-300/80 dark:border-stone-700 rounded-lg pl-3 pr-8 py-1.5 text-xs sm:text-sm font-mono text-stone-900 dark:text-stone-100 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+                  <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">%</span>
+                </div>
+              </div>
+
+              <div id="fixedDimensionsInput" class="hidden space-y-2.5">
+                <div class="flex items-center justify-between space-x-3">
+                  <span class="text-xs font-light text-stone-600 dark:text-stone-400 w-20">目標寬度:</span>
+                  <div class="relative flex-1">
+                    <input type="number" id="targetWidth" value="1280" min="1" class="w-full bg-ivory dark:bg-charcoal border border-stone-300/80 dark:border-stone-700 rounded-lg pl-3 pr-8 py-1.5 text-xs sm:text-sm font-mono text-stone-900 dark:text-stone-100 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">px</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between space-x-3">
+                  <span class="text-xs font-light text-stone-600 dark:text-stone-400 w-20">目標高度:</span>
+                  <div class="relative flex-1">
+                    <input type="number" id="targetHeight" value="720" min="1" class="w-full bg-ivory dark:bg-charcoal border border-stone-300/80 dark:border-stone-700 rounded-lg pl-3 pr-8 py-1.5 text-xs sm:text-sm font-mono text-stone-900 dark:text-stone-100 focus:outline-none focus:border-bronze dark:focus:border-champagne">
+                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">px</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="border-stone-200/80 dark:border-stone-800/80">
+
+          <!-- II. 目標輸出格式 (支援 5 種常用格式) -->
+          <div class="space-y-3">
+            <label class="flex items-baseline gap-2 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">II.</span>
+              <span class="font-serif font-medium">目標輸出格式</span>
+            </label>
+            <div class="grid grid-cols-3 gap-2">
+              <!-- AVIF 選項 -->
+              <label class="cursor-pointer group">
+                <input type="radio" name="outputFormat" value="image/avif" checked class="format-radio sr-only">
+                <div class="format-card p-2.5 text-center rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/70 dark:bg-obsidian/60 text-stone-700 dark:text-stone-300 hover:border-bronze/60 dark:hover:border-champagne/50">
+                  <div class="font-display font-semibold text-sm tracking-wider">AVIF</div>
+                  <div class="format-sub text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">極致壓縮</div>
+                </div>
+              </label>
+              <!-- WebP 選項 -->
+              <label class="cursor-pointer group">
+                <input type="radio" name="outputFormat" value="image/webp" class="format-radio sr-only">
+                <div class="format-card p-2.5 text-center rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/70 dark:bg-obsidian/60 text-stone-700 dark:text-stone-300 hover:border-bronze/60 dark:hover:border-champagne/50">
+                  <div class="font-display font-semibold text-sm tracking-wider">WebP</div>
+                  <div class="format-sub text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">網頁輕量</div>
+                </div>
+              </label>
+              <!-- JPG 選項 -->
+              <label class="cursor-pointer group">
+                <input type="radio" name="outputFormat" value="image/jpeg" class="format-radio sr-only">
+                <div class="format-card p-2.5 text-center rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/70 dark:bg-obsidian/60 text-stone-700 dark:text-stone-300 hover:border-bronze/60 dark:hover:border-champagne/50">
+                  <div class="font-display font-semibold text-sm tracking-wider">JPG</div>
+                  <div class="format-sub text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">通用相容</div>
+                </div>
+              </label>
+              <!-- PNG 選項 -->
+              <label class="cursor-pointer group">
+                <input type="radio" name="outputFormat" value="image/png" class="format-radio sr-only">
+                <div class="format-card p-2.5 text-center rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/70 dark:bg-obsidian/60 text-stone-700 dark:text-stone-300 hover:border-bronze/60 dark:hover:border-champagne/50">
+                  <div class="font-display font-semibold text-sm tracking-wider">PNG</div>
+                  <div class="format-sub text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">無損透明</div>
+                </div>
+              </label>
+              <!-- BMP 選項 -->
+              <label class="cursor-pointer group">
+                <input type="radio" name="outputFormat" value="image/bmp" class="format-radio sr-only">
+                <div class="format-card p-2.5 text-center rounded-xl border border-stone-300/80 dark:border-stone-800 bg-parchment/70 dark:bg-obsidian/60 text-stone-700 dark:text-stone-300 hover:border-bronze/60 dark:hover:border-champagne/50">
+                  <div class="font-display font-semibold text-sm tracking-wider">BMP</div>
+                  <div class="format-sub text-[10px] text-stone-400 dark:text-stone-500 mt-0.5">原始點陣</div>
+                </div>
+              </label>
+            </div>
+
+            <!-- 品質調控 Slider -->
+            <div id="qualityContainer" class="pt-2 transition-opacity duration-300">
+              <div class="flex justify-between items-center mb-1.5">
+                <span class="text-xs font-light text-stone-600 dark:text-stone-400">壓縮品質 (AVIF / WebP / JPG)</span>
+                <span id="qualityValue" class="text-xs font-mono px-2.5 py-0.5 rounded-full border border-bronze/40 dark:border-champagne/40 text-bronze dark:text-champagne">80%</span>
+              </div>
+              <input type="range" id="qualityRange" min="10" max="100" value="80" class="w-full h-1 bg-stone-300 dark:bg-stone-700 rounded-lg appearance-none cursor-pointer accent-bronze dark:accent-champagne">
+            </div>
+          </div>
+
+          <hr class="border-stone-200/80 dark:border-stone-800/80">
+
+          <!-- III. 檔名調整設定 -->
+          <div class="space-y-2.5">
+            <label class="flex items-baseline gap-2 text-xs tracking-wider text-stone-700 dark:text-stone-300">
+              <span class="font-display italic text-sm text-bronze dark:text-champagne">III.</span>
+              <span class="font-serif font-medium">輸出檔名前綴</span>
+            </label>
+            <input type="text" id="filenamePrefix" placeholder="例: atelier_ (留空則維持原名)" class="w-full bg-parchment/70 dark:bg-obsidian/70 border border-stone-300/80 dark:border-stone-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-stone-800 dark:text-stone-200 placeholder-stone-400 dark:placeholder-stone-600 focus:outline-none focus:border-bronze dark:focus:border-champagne transition-colors">
+          </div>
+
+          <!-- IV. 執行與智慧下載控制按鈕 -->
+          <div class="pt-2 space-y-2.5">
+            <button id="startConvertBtn" disabled class="w-full py-3 px-4 rounded-xl border border-bronze dark:border-champagne bg-bronze dark:bg-champagne text-ivory dark:text-obsidian font-medium tracking-[0.12em] text-xs sm:text-sm hover:opacity-90 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 shadow-md disabled:opacity-40 disabled:cursor-not-allowed">
+              <i class="fa-solid fa-bolt text-xs"></i>
+              <span id="startConvertText">開始處理轉檔</span>
+            </button>
+            <button id="downloadAllBtn" disabled class="w-full py-2.5 px-4 rounded-xl border border-bronze/70 dark:border-champagne/70 bg-bronze/15 dark:bg-champagne/15 hover:bg-bronze/25 dark:hover:bg-champagne/25 text-bronze dark:text-champagne font-medium tracking-wider text-xs sm:text-sm flex items-center justify-center space-x-2 transition-all disabled:opacity-35 disabled:cursor-not-allowed">
+              <i id="downloadAllIcon" class="fa-solid fa-download text-xs"></i>
+              <span id="downloadAllText">下載轉換結果</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側檔案列表與上傳區 (7/12 寬度) -->
+    <section class="lg:col-span-7 xl:col-span-8 space-y-5 flex flex-col animate-fade-up" style="animation-delay: 0.24s;">
+
+      <!-- 上傳拖拽區域 -->
+      <div id="dropZone" class="border border-dashed border-bronze/60 dark:border-champagne/50 bg-ivory/80 dark:bg-charcoal/70 hover:bg-bronze/5 dark:hover:bg-champagne/5 hover:border-bronze dark:hover:border-champagne rounded-2xl p-8 text-center transition-all cursor-pointer flex flex-col items-center justify-center space-y-3 group backdrop-blur-sm">
+        <input type="file" id="fileInput" multiple accept="image/*,.heic,.heif,.avif" class="hidden">
+        <div class="w-14 h-14 rounded-full border border-bronze/40 dark:border-champagne/40 bg-parchment dark:bg-obsidian flex items-center justify-center text-bronze dark:text-champagne group-hover:scale-105 group-hover:border-bronze dark:group-hover:border-champagne transition-all shadow-sm">
+          <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+        </div>
+        <div class="space-y-1">
+          <p class="font-serif text-base font-medium text-stone-800 dark:text-stone-100 tracking-wide">
+            拖曳作品影像到此處，或 <span class="text-bronze dark:text-champagne underline underline-offset-4">點擊選取檔案</span>
+          </p>
+          <p class="text-xs font-light text-stone-500 dark:text-stone-400">
+            支援 AVIF, HEIF, HEIC, WebP, JPG, PNG, BMP 等格式 • 單張自動直下、多張支援 ZIP 封裝
+          </p>
+        </div>
+      </div>
+
+      <!-- 全域處理進度條 -->
+      <div id="progressContainer" class="hidden rounded-2xl bg-ivory/90 dark:bg-charcoal/90 backdrop-blur-md p-5 border border-bronze/40 dark:border-champagne/40 shadow-sm space-y-3 transition-colors">
+        <div class="flex flex-wrap justify-between items-center gap-2 text-xs">
+          <span id="progressText" class="font-serif text-stone-800 dark:text-stone-200 tracking-wide">準備處理中...</span>
+          <div class="flex items-center space-x-3">
+            <span id="progressPercent" class="font-mono text-bronze dark:text-champagne font-medium">0%</span>
+            <button id="quickDownloadBtn" class="hidden px-3.5 py-1 rounded-full border border-bronze dark:border-champagne bg-bronze dark:bg-champagne text-ivory dark:text-obsidian text-xs font-medium flex items-center space-x-1.5 shadow-sm hover:opacity-90 transition">
+              <i class="fa-solid fa-download text-[10px]"></i>
+              <span id="quickDownloadText">立即下載</span>
+            </button>
+          </div>
+        </div>
+        <div class="w-full bg-stone-200 dark:bg-stone-800 rounded-full h-1.5 overflow-hidden">
+          <div id="progressBar" class="bg-gradient-to-r from-bronze to-champagne h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- 檔案管理與列表 Header -->
+      <div class="rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md px-6 py-4 border border-stone-300/75 dark:border-stone-800/90 shadow-sm flex items-center justify-between transition-colors">
+        <div class="flex items-baseline gap-3">
+          <span class="font-display italic text-lg text-bronze dark:text-champagne">Collection</span>
+          <h3 class="font-serif font-medium text-sm sm:text-base text-stone-900 dark:text-stone-100 tracking-wider">待處理影像清單</h3>
+          <span id="fileCountBadge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-bronze/40 dark:border-champagne/40 text-bronze dark:text-champagne">0 張圖片</span>
+        </div>
+        <button id="clearAllBtn" class="text-xs text-stone-500 dark:text-stone-400 hover:text-rose-600 dark:hover:text-rose-400 tracking-wider flex items-center space-x-1.5 px-3 py-1.5 rounded-full border border-transparent hover:border-rose-300/60 dark:hover:border-rose-800/60 transition-all">
+          <i class="fa-regular fa-trash-can text-[11px]"></i>
+          <span>清空清單</span>
+        </button>
+      </div>
+
+      <!-- 檔案預覽列表區 -->
+      <div id="fileList" class="flex-1 space-y-3 overflow-y-auto max-h-[calc(100vh-310px)] min-h-[260px] pr-1">
+        <div id="emptyState" class="rounded-2xl bg-ivory/60 dark:bg-charcoal/50 border border-stone-300/60 dark:border-stone-800/80 p-16 text-center text-stone-400 dark:text-stone-500 flex flex-col items-center justify-center space-y-3">
+          <div class="w-14 h-14 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-parchment/80 dark:bg-obsidian/80 flex items-center justify-center text-bronze/70 dark:text-champagne/70">
+            <i class="fa-regular fa-image text-xl"></i>
+          </div>
+          <div class="space-y-1">
+            <p class="font-serif text-sm font-medium text-stone-600 dark:text-stone-400 tracking-wide">尚未陳列任何影像作品</p>
+            <p class="text-xs font-light">請從上方拖曳圖片或點擊選取檔案開始轉檔</p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- 隱藏的圖像繪製節點 -->
+  <canvas id="processCanvas" class="hidden"></canvas>
+
+  <!-- 底部策展落款 -->
+  <footer class="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 py-8 border-t border-stone-300/60 dark:border-stone-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500 dark:text-stone-500 tracking-wider">
+    <div class="font-display italic text-sm text-stone-600 dark:text-stone-400">
+      "Precision in every pixel, grace in every frame."
+    </div>
+    <div class="flex items-center gap-4">
+      <a href="index.html" class="hover:text-bronze dark:hover:text-champagne transition-colors">返回工坊首頁</a>
+      <span>•</span>
+      <span>Client-Side AVIF / HEIF / WebP / JPG / PNG / BMP</span>
+    </div>
+  </footer>
+
+  <!-- JavaScript 應用程式核心邏輯 -->
+  <script type="module">
+    // 動態載入 @jsquash/avif 作為 AVIF 編碼與跨瀏覽器解碼備援
+    let avifCodec = null;
+    async function getAvifCodec() {
+      if (!avifCodec) {
+        avifCodec = await import('https://esm.sh/@jsquash/avif@1.3.0');
+      }
+      return avifCodec;
+    }
+
+    // 狀態儲存
+    let filesData = [];
+
+    // DOM 元素引用
+    const DOM = {
+      themeToggleBtn: document.getElementById('themeToggleBtn'),
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      fileList: document.getElementById('fileList'),
+      emptyState: document.getElementById('emptyState'),
+      fileCountBadge: document.getElementById('fileCountBadge'),
+      clearAllBtn: document.getElementById('clearAllBtn'),
+      resizeMode: document.getElementById('resizeMode'),
+      dimensionControls: document.getElementById('dimensionControls'),
+      singleValueInput: document.getElementById('singleValueInput'),
+      singleValueLabel: document.getElementById('singleValueLabel'),
+      percentageInput: document.getElementById('percentageInput'),
+      fixedDimensionsInput: document.getElementById('fixedDimensionsInput'),
+      qualityRange: document.getElementById('qualityRange'),
+      qualityValue: document.getElementById('qualityValue'),
+      qualityContainer: document.getElementById('qualityContainer'),
+      startConvertBtn: document.getElementById('startConvertBtn'),
+      startConvertText: document.getElementById('startConvertText'),
+      downloadAllBtn: document.getElementById('downloadAllBtn'),
+      downloadAllIcon: document.getElementById('downloadAllIcon'),
+      downloadAllText: document.getElementById('downloadAllText'),
+      quickDownloadBtn: document.getElementById('quickDownloadBtn'),
+      quickDownloadText: document.getElementById('quickDownloadText'),
+      progressContainer: document.getElementById('progressContainer'),
+      progressBar: document.getElementById('progressBar'),
+      progressText: document.getElementById('progressText'),
+      progressPercent: document.getElementById('progressPercent'),
+      canvas: document.getElementById('processCanvas'),
+      ctx: document.getElementById('processCanvas').getContext('2d')
+    };
+
+    // --- 曜石暗夜 / 宣紙晨光主題切換 (與 index.html 共用 atelier_theme) ---
+    DOM.themeToggleBtn.addEventListener('click', () => {
+      const htmlEl = document.documentElement;
+      if (htmlEl.classList.contains('dark')) {
+        htmlEl.classList.remove('dark');
+        localStorage.setItem('atelier_theme', 'light');
+      } else {
+        htmlEl.classList.add('dark');
+        localStorage.setItem('atelier_theme', 'dark');
+      }
+    });
+
+    // --- 游標跟隨柔光效果 ---
+    const ambientGlow = document.getElementById('ambientGlow');
+    window.addEventListener('mousemove', (e) => {
+      if (ambientGlow) {
+        ambientGlow.style.left = `${e.clientX}px`;
+        ambientGlow.style.top = `${e.clientY}px`;
+      }
+    });
+
+    // --- 工具函式 ---
+    const getFileExtension = (filename) => filename.slice((filename.lastIndexOf(".") - 1 >>> 0) + 2).toLowerCase();
+
+    const formatBytes = (bytes) => {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    };
+
+    const getTargetExtension = (mimeType) => {
+      const map = {
+        'image/avif': 'avif',
+        'image/webp': 'webp',
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/bmp': 'bmp'
+      };
+      return map[mimeType] || 'jpg';
+    };
+
+    // --- 動態更新執行與下載按鈕狀態 ---
+    function updateActionButtonsState() {
+      const totalCount = filesData.length;
+      const completedItems = filesData.filter(f => f.status === 'completed' && f.convertedBlob);
+      const completedCount = completedItems.length;
+
+      DOM.startConvertBtn.disabled = totalCount === 0;
+      DOM.startConvertText.innerText = totalCount === 1 ? '開始轉檔並直接下載' : '開始批次處理轉檔';
+
+      if (completedCount === 0) {
+        DOM.downloadAllBtn.disabled = true;
+        DOM.downloadAllIcon.className = 'fa-solid fa-download text-xs';
+        DOM.downloadAllText.innerText = '下載轉換結果';
+        DOM.quickDownloadBtn.classList.add('hidden');
+      } else if (completedCount === 1) {
+        DOM.downloadAllBtn.disabled = false;
+        DOM.downloadAllIcon.className = 'fa-solid fa-download text-xs';
+        DOM.downloadAllText.innerText = `直接下載圖片 (${completedItems[0].convertedName})`;
+        DOM.quickDownloadBtn.classList.remove('hidden');
+        DOM.quickDownloadText.innerText = '再次下載圖片';
+      } else {
+        DOM.downloadAllBtn.disabled = false;
+        DOM.downloadAllIcon.className = 'fa-solid fa-file-zipper text-xs';
+        DOM.downloadAllText.innerText = `打包下載全部 (${completedCount} 張 ZIP)`;
+        DOM.quickDownloadBtn.classList.remove('hidden');
+        DOM.quickDownloadText.innerText = `打包 ZIP (${completedCount} 張)`;
+      }
+    }
+
+    // --- UI 互動監聽 ---
+    DOM.resizeMode.addEventListener('change', () => {
+      const mode = DOM.resizeMode.value;
+      DOM.singleValueInput.classList.add('hidden');
+      DOM.percentageInput.classList.add('hidden');
+      DOM.fixedDimensionsInput.classList.add('hidden');
+      DOM.dimensionControls.classList.remove('hidden');
+
+      if (mode === 'max-edge') {
+        DOM.singleValueInput.classList.remove('hidden');
+        DOM.singleValueLabel.innerText = '最長邊:';
+        document.getElementById('targetSingleValue').value = 1920;
+      } else if (mode === 'max-width') {
+        DOM.singleValueInput.classList.remove('hidden');
+        DOM.singleValueLabel.innerText = '最大寬度:';
+        document.getElementById('targetSingleValue').value = 1280;
+      } else if (mode === 'max-height') {
+        DOM.singleValueInput.classList.remove('hidden');
+        DOM.singleValueLabel.innerText = '最大高度:';
+        document.getElementById('targetSingleValue').value = 720;
+      } else if (mode === 'percentage') {
+        DOM.percentageInput.classList.remove('hidden');
+      } else if (mode === 'fixed') {
+        DOM.fixedDimensionsInput.classList.remove('hidden');
+      } else if (mode === 'original') {
+        DOM.dimensionControls.classList.add('hidden');
+      }
+    });
+
+    DOM.qualityRange.addEventListener('input', (e) => {
+      DOM.qualityValue.innerText = `${e.target.value}%`;
+    });
+
+    document.querySelectorAll('input[name="outputFormat"]').forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        const format = e.target.value;
+        const isLossy = format === 'image/jpeg' || format === 'image/avif' || format === 'image/webp';
+        DOM.qualityContainer.classList.toggle('opacity-40', !isLossy);
+        DOM.qualityContainer.classList.toggle('pointer-events-none', !isLossy);
+      });
+    });
+
+    // 檔案拖曳與選取
+    DOM.dropZone.addEventListener('click', () => DOM.fileInput.click());
+    DOM.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      DOM.dropZone.classList.add('border-bronze', 'dark:border-champagne', 'bg-bronze/10', 'dark:bg-champagne/10');
+    });
+    DOM.dropZone.addEventListener('dragleave', () => {
+      DOM.dropZone.classList.remove('border-bronze', 'dark:border-champagne', 'bg-bronze/10', 'dark:bg-champagne/10');
+    });
+    DOM.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      DOM.dropZone.classList.remove('border-bronze', 'dark:border-champagne', 'bg-bronze/10', 'dark:bg-champagne/10');
+      if (e.dataTransfer.files.length > 0) handleFilesSelect(e.dataTransfer.files);
+    });
+    DOM.fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleFilesSelect(e.target.files);
+        DOM.fileInput.value = '';
+      }
+    });
+
+    // 檢查並加入檔案
+    function handleFilesSelect(files) {
+      const supportedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg', 'heic', 'heif', 'avif'];
+      Array.from(files).forEach(file => {
+        const ext = getFileExtension(file.name);
+        const isImage = file.type.startsWith('image/') || supportedExts.includes(ext);
+
+        if (isImage) {
+          filesData.push({
+            id: 'file_' + Math.random().toString(36).substring(2, 11),
+            file: file,
+            name: file.name,
+            size: file.size,
+            status: 'pending',
+            origWidth: 0,
+            origHeight: 0,
+            targetWidth: 0,
+            targetHeight: 0,
+            convertedBlob: null,
+            convertedName: '',
+            convertedSize: 0,
+            previewUrl: '',
+            errorMessage: ''
+          });
+        }
+      });
+      updateUI();
+      loadInitialMetadata();
+    }
+
+    // --- 核心解碼器：支援 HEIC/HEIF、AVIF 與標準格式 ---
+    async function decodeImageToDrawable(file) {
+      const ext = getFileExtension(file.name);
+
+      if (ext === 'heic' || ext === 'heif' || file.type === 'image/heic' || file.type === 'image/heif') {
+        const convertedBlob = await heic2any({
+          blob: file,
+          toType: "image/png",
+        });
+        const blob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
+        return await loadBlobAsImage(blob);
+      }
+
+      try {
+        return await loadBlobAsImage(file);
+      } catch (nativeErr) {
+        if (ext === 'avif' || file.type === 'image/avif') {
+          const { decode } = await getAvifCodec();
+          const arrayBuffer = await file.arrayBuffer();
+          const imageData = await decode(arrayBuffer);
+
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = imageData.width;
+          tempCanvas.height = imageData.height;
+          tempCanvas.getContext('2d').putImageData(imageData, 0, 0);
+
+          const fallbackBlob = await new Promise(res => tempCanvas.toBlob(res, 'image/png'));
+          return await loadBlobAsImage(fallbackBlob);
+        }
+        throw nativeErr;
+      }
+    }
+
+    function loadBlobAsImage(blob) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => resolve({ img, url });
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('圖片解碼失敗'));
+        };
+        img.src = url;
+      });
+    }
+
+    // 載入初始預覽與尺寸資訊
+    async function loadInitialMetadata() {
+      for (let item of filesData) {
+        if (item.origWidth > 0 || item.status === 'loading_meta') continue;
+
+        item.status = 'loading_meta';
+        updateItemUI(item.id);
+
+        try {
+          const { img, url } = await decodeImageToDrawable(item.file);
+          item.previewUrl = url;
+          item.origWidth = img.naturalWidth;
+          item.origHeight = img.naturalHeight;
+          item.status = 'pending';
+        } catch (err) {
+          console.error(`讀取失敗 (${item.name}):`, err);
+          item.status = 'error';
+          item.errorMessage = '不支援或檔案損毀';
+        }
+        updateItemUI(item.id);
+      }
+    }
+
+    // --- UI 列表渲染 ---
+    function updateUI() {
+      DOM.fileCountBadge.innerText = `${filesData.length} 張圖片`;
+      if (filesData.length === 0) {
+        DOM.emptyState.classList.remove('hidden');
+        DOM.fileList.innerHTML = '';
+        DOM.fileList.appendChild(DOM.emptyState);
+        DOM.progressContainer.classList.add('hidden');
+      } else {
+        DOM.emptyState.classList.add('hidden');
+        DOM.fileList.innerHTML = '';
+        filesData.forEach(item => DOM.fileList.appendChild(createFileRowElement(item)));
+      }
+      updateActionButtonsState();
+    }
+
+    function createFileRowElement(item) {
+      const div = document.createElement('div');
+      div.id = item.id;
+      div.className = "rounded-2xl bg-ivory/90 dark:bg-charcoal/85 backdrop-blur-md p-4 border border-stone-300/75 dark:border-stone-800/90 shadow-sm flex items-center justify-between space-x-4 transition-all hover:border-bronze/70 dark:hover:border-champagne/60";
+
+      const badges = {
+        pending: `<span class="text-[11px] px-2.5 py-1 rounded-full border border-stone-300/80 dark:border-stone-700/80 bg-parchment/80 dark:bg-obsidian/80 text-stone-500 dark:text-stone-400">等待處理</span>`,
+        loading_meta: `<span class="text-[11px] px-2.5 py-1 rounded-full border border-amber-400/50 bg-amber-500/10 text-amber-600 dark:text-amber-300 flex items-center"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>解析中</span>`,
+        converting: `<span class="text-[11px] px-2.5 py-1 rounded-full border border-bronze/60 dark:border-champagne/60 bg-bronze/15 dark:bg-champagne/15 text-bronze dark:text-champagne flex items-center"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>轉檔中</span>`,
+        completed: `<span class="text-[11px] px-2.5 py-1 rounded-full border border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium flex items-center"><i class="fa-solid fa-check mr-1.5"></i>已完成</span>`,
+        error: `<span class="text-[11px] px-2.5 py-1 rounded-full border border-rose-500/50 bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>${item.errorMessage || '錯誤'}</span>`
+      };
+
+      let dimensionText = item.origWidth > 0 ? `${item.origWidth} × ${item.origHeight}` : '讀取中...';
+      if (item.targetWidth > 0 && item.status === 'completed') {
+        dimensionText += ` → <span class="text-bronze dark:text-champagne font-medium">${item.targetWidth} × ${item.targetHeight}</span>`;
+      }
+
+      let sizeText = `原檔: ${formatBytes(item.size)}`;
+      if (item.convertedSize > 0) {
+        const ratio = Math.round(((item.convertedSize - item.size) / item.size) * 100);
+        const ratioBadge = ratio <= 0
+          ? `<span class="text-emerald-600 dark:text-emerald-400">(${ratio}%)</span>`
+          : `<span class="text-amber-600 dark:text-amber-400">(+${ratio}%)</span>`;
+        sizeText += ` • 轉檔後: <span class="text-emerald-700 dark:text-emerald-300 font-medium">${formatBytes(item.convertedSize)}</span> ${ratioBadge}`;
+      }
+
+      div.innerHTML = `
+        <div class="flex items-center space-x-3.5 min-w-0 flex-1">
+          <div class="w-12 h-12 bg-parchment dark:bg-obsidian rounded-xl overflow-hidden flex-shrink-0 border border-stone-300/70 dark:border-stone-800 flex items-center justify-center">
+            ${item.previewUrl
+              ? `<img src="${item.previewUrl}" class="w-full h-full object-cover">`
+              : `<i class="fa-regular fa-image text-stone-400 dark:text-stone-600"></i>`}
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="font-serif text-sm font-medium text-stone-800 dark:text-stone-100 truncate" title="${item.name}">${item.name}</p>
+            <div class="flex flex-wrap items-center gap-x-2 text-xs font-mono text-stone-500 dark:text-stone-400 mt-1">
+              <span>${dimensionText} px</span>
+              <span>•</span>
+              <span>${sizeText}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-2 flex-shrink-0">
+          ${badges[item.status] || badges.pending}
+          ${item.status === 'completed' && item.convertedBlob ? `
+            <button data-action="download" data-id="${item.id}" class="p-2 text-bronze dark:text-champagne hover:bg-bronze/15 dark:hover:bg-champagne/15 rounded-xl transition" title="下載單檔">
+              <i class="fa-solid fa-download text-xs"></i>
+            </button>
+          ` : ''}
+          <button data-action="remove" data-id="${item.id}" class="p-2 text-stone-400 dark:text-stone-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition" title="移除圖片">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+      `;
+      return div;
+    }
+
+    // 事件委派處理單檔下載與移除
+    DOM.fileList.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const { action, id } = btn.dataset;
+      if (action === 'download') {
+        const item = filesData.find(f => f.id === id);
+        if (item && item.convertedBlob) saveAs(item.convertedBlob, item.convertedName);
+      } else if (action === 'remove') {
+        const index = filesData.findIndex(f => f.id === id);
+        if (index !== -1) {
+          if (filesData[index].previewUrl) URL.revokeObjectURL(filesData[index].previewUrl);
+          filesData.splice(index, 1);
+          updateUI();
+        }
+      }
+    });
+
+    function updateItemUI(id) {
+      const item = filesData.find(f => f.id === id);
+      const oldElem = document.getElementById(id);
+      if (item && oldElem) oldElem.replaceWith(createFileRowElement(item));
+    }
+
+    DOM.clearAllBtn.addEventListener('click', () => {
+      filesData.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
+      filesData = [];
+      updateUI();
+    });
+
+    // --- 尺寸計算邏輯 ---
+    function calculateTargetDimensions(origW, origH) {
+      const mode = DOM.resizeMode.value;
+      let targetW = origW;
+      let targetH = origH;
+
+      if (mode === 'max-edge') {
+        const maxEdge = parseInt(document.getElementById('targetSingleValue').value) || 1920;
+        if (origW >= origH && origW > maxEdge) {
+          targetW = maxEdge;
+          targetH = Math.round((origH * maxEdge) / origW);
+        } else if (origH > origW && origH > maxEdge) {
+          targetH = maxEdge;
+          targetW = Math.round((origW * maxEdge) / origH);
+        }
+      } else if (mode === 'max-width') {
+        const maxW = parseInt(document.getElementById('targetSingleValue').value) || 1280;
+        if (origW > maxW) {
+          targetW = maxW;
+          targetH = Math.round((origH * maxW) / origW);
+        }
+      } else if (mode === 'max-height') {
+        const maxH = parseInt(document.getElementById('targetSingleValue').value) || 720;
+        if (origH > maxH) {
+          targetH = maxH;
+          targetW = Math.round((origW * maxH) / origH);
+        }
+      } else if (mode === 'percentage') {
+        const percent = (parseFloat(document.getElementById('targetPercentage').value) || 50) / 100;
+        targetW = Math.round(origW * percent);
+        targetH = Math.round(origH * percent);
+      } else if (mode === 'fixed') {
+        targetW = parseInt(document.getElementById('targetWidth').value) || 1280;
+        targetH = parseInt(document.getElementById('targetHeight').value) || 720;
+      }
+
+      return { width: Math.max(1, targetW), height: Math.max(1, targetH) };
+    }
+
+    // --- 無壓縮 BMP 編碼器 ---
+    function encodeCanvasToBMP(canvas) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const imgData = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const rowSize = Math.floor((24 * w + 31) / 32) * 4;
+      const pixelArraySize = rowSize * h;
+      const fileSize = 54 + pixelArraySize;
+      const buffer = new ArrayBuffer(fileSize);
+      const view = new DataView(buffer);
+
+      // BITMAPFILEHEADER (14 bytes)
+      view.setUint16(0, 0x424D, false); // 'BM'
+      view.setUint32(2, fileSize, true);
+      view.setUint32(6, 0, true);
+      view.setUint32(10, 54, true);
+
+      // BITMAPINFOHEADER (40 bytes)
+      view.setUint32(14, 40, true);
+      view.setInt32(18, w, true);
+      view.setInt32(22, -h, true); // 由上而下掃描
+      view.setUint16(26, 1, true);
+      view.setUint16(28, 24, true);
+      view.setUint32(30, 0, true);
+      view.setUint32(34, pixelArraySize, true);
+      view.setInt32(38, 2835, true);
+      view.setInt32(42, 2835, true);
+      view.setUint32(46, 0, true);
+      view.setUint32(50, 0, true);
+
+      const bytes = new Uint8Array(buffer);
+      for (let y = 0; y < h; y++) {
+        let rowOffset = 54 + y * rowSize;
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          bytes[rowOffset++] = imgData[idx + 2]; // B
+          bytes[rowOffset++] = imgData[idx + 1]; // G
+          bytes[rowOffset++] = imgData[idx];     // R
+        }
+      }
+      return new Blob([buffer], { type: 'image/bmp' });
+    }
+
+    // --- 核心編碼器 (支援 AVIF / WebP / JPG / PNG / BMP) ---
+    async function encodeCanvasToBlob(canvas, format, quality) {
+      if (format === 'image/bmp') {
+        return encodeCanvasToBMP(canvas);
+      }
+
+      if (format === 'image/avif') {
+        const nativeBlob = await new Promise(res => canvas.toBlob(res, 'image/avif', quality));
+        if (nativeBlob && nativeBlob.type === 'image/avif') {
+          return nativeBlob;
+        }
+        const { encode } = await getAvifCodec();
+        const ctx = canvas.getContext('2d');
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const avifBuffer = await encode(imageData, { cqLevel: Math.round((1 - quality) * 63) });
+        return new Blob([avifBuffer], { type: 'image/avif' });
+      }
+
+      return await new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+          if (blob) resolve(blob);
+          else reject(new Error('圖片編碼失敗'));
+        }, format, quality);
+      });
+    }
+
+    // --- 批次轉檔主流程 ---
+    DOM.startConvertBtn.addEventListener('click', async () => {
+      if (filesData.length === 0) return;
+
+      DOM.startConvertBtn.disabled = true;
+      DOM.downloadAllBtn.disabled = true;
+      DOM.quickDownloadBtn.classList.add('hidden');
+      DOM.progressContainer.classList.remove('hidden');
+
+      const selectedFormat = document.querySelector('input[name="outputFormat"]:checked').value;
+      const quality = parseFloat(DOM.qualityRange.value) / 100;
+      const prefix = document.getElementById('filenamePrefix').value.trim();
+      const targetExt = getTargetExtension(selectedFormat);
+      const isSingleFile = filesData.length === 1;
+
+      for (let i = 0; i < filesData.length; i++) {
+        const item = filesData[i];
+        if (!item.previewUrl) continue;
+
+        item.status = 'converting';
+        updateItemUI(item.id);
+
+        const percent = Math.round((i / filesData.length) * 100);
+        DOM.progressBar.style.width = `${percent}%`;
+        DOM.progressPercent.innerText = `${percent}%`;
+        DOM.progressText.innerText = isSingleFile
+          ? `正在處理作品: ${item.name}`
+          : `正在處理 (${i + 1}/${filesData.length}): ${item.name}`;
+
+        try {
+          await new Promise(resolve => setTimeout(resolve, 20));
+
+          const img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = item.previewUrl;
+          });
+
+          const targetDim = calculateTargetDimensions(img.naturalWidth, img.naturalHeight);
+          item.targetWidth = targetDim.width;
+          item.targetHeight = targetDim.height;
+
+          DOM.canvas.width = targetDim.width;
+          DOM.canvas.height = targetDim.height;
+
+          DOM.ctx.clearRect(0, 0, DOM.canvas.width, DOM.canvas.height);
+
+          // JPG 與 BMP 不支援透明通道，預設填入白色背景
+          if (selectedFormat === 'image/jpeg' || selectedFormat === 'image/bmp') {
+            DOM.ctx.fillStyle = '#FFFFFF';
+            DOM.ctx.fillRect(0, 0, DOM.canvas.width, DOM.canvas.height);
+          }
+
+          DOM.ctx.drawImage(img, 0, 0, targetDim.width, targetDim.height);
+
+          const blob = await encodeCanvasToBlob(DOM.canvas, selectedFormat, quality);
+
+          const rawNameWithoutExt = item.name.substring(0, item.name.lastIndexOf('.')) || item.name;
+          item.convertedName = `${prefix}${rawNameWithoutExt}.${targetExt}`;
+          item.convertedBlob = blob;
+          item.convertedSize = blob.size;
+          item.status = 'completed';
+
+        } catch (error) {
+          console.error('轉檔失敗:', error);
+          item.status = 'error';
+          item.errorMessage = '轉檔過程失敗';
+        }
+
+        updateItemUI(item.id);
+      }
+
+      DOM.progressBar.style.width = `100%`;
+      DOM.progressPercent.innerText = `100%`;
+      DOM.startConvertBtn.disabled = false;
+      updateActionButtonsState();
+
+      const completedItems = filesData.filter(f => f.status === 'completed' && f.convertedBlob);
+      if (completedItems.length === 1) {
+        DOM.progressText.innerText = `處理完成！已自動下載「${completedItems[0].convertedName}」`;
+        saveAs(completedItems[0].convertedBlob, completedItems[0].convertedName);
+      } else if (completedItems.length > 1) {
+        DOM.progressText.innerText = `全部 ${completedItems.length} 張影像處理完成！可單獨下載或打包為 ZIP`;
+      } else {
+        DOM.progressText.innerText = `處理完成，但未有成功轉檔的圖片`;
+      }
+    });
+
+    // 智慧下載：單檔直接存圖、多檔打包 ZIP
+    async function handleExportDownload() {
+      const completedItems = filesData.filter(f => f.status === 'completed' && f.convertedBlob);
+      if (completedItems.length === 0) return;
+
+      if (completedItems.length === 1) {
+        saveAs(completedItems[0].convertedBlob, completedItems[0].convertedName);
+        return;
+      }
+
+      const zip = new JSZip();
+      completedItems.forEach(item => zip.file(item.convertedName, item.convertedBlob));
+
+      DOM.downloadAllBtn.disabled = true;
+      DOM.downloadAllText.innerText = '打包壓縮中...';
+
+      try {
+        const content = await zip.generateAsync({ type: 'blob' });
+        saveAs(content, 'atelier_converted_images.zip');
+      } catch (err) {
+        console.error('ZIP 生成失敗:', err);
+        DOM.progressText.innerText = 'ZIP 打包失敗，請點擊列表右側圖示逐一下載';
+      } finally {
+        updateActionButtonsState();
+      }
+    }
+
+    DOM.downloadAllBtn.addEventListener('click', handleExportDownload);
+    DOM.quickDownloadBtn.addEventListener('click', handleExportDownload);
+  </script>
+</body>
+</html>
