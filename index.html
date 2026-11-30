@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>境隨心轉 — 個人學術與生活入口</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;500;600;700&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #040a17;
+      /* 極輕透薄霧琉璃，確保後方明月、湖面波紋與鳥居清晰透出 */
+      --glass-veil: rgba(5, 14, 30, 0.34);
+      --glass-veil-hover: rgba(8, 22, 46, 0.56);
+      --glass-border: rgba(196, 202, 255, 0.2);
+      --glass-border-hover: rgba(230, 184, 125, 0.55);
+      --text-primary: #f4f7fc;
+      --text-secondary: #d2e0f5;
+      --text-muted: #9eb6d8;
+      --text-regret: #c4caff;
+      --accent-gold: #e6b87d;
+      --font-serif: 'Shippori Mincho', 'Noto Serif TC', 'PMingLiU', serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      line-height: 1.65;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* 全螢幕月夜山村神社畫卷背景空景（移植自 Poems08.html） */
+    #scenery-bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 頂部極簡浮動導覽列（無厚重底色，融入夜空） */
+    .top-navbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: linear-gradient(180deg, rgba(3, 8, 20, 0.65) 0%, rgba(3, 8, 20, 0.18) 80%, transparent 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      padding: 0.85rem 2rem;
+      transition: opacity 0.4s ease;
+    }
+
+    .nav-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-title {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.3em;
+      color: var(--text-regret);
+      text-shadow: 0 0 22px rgba(196, 202, 255, 0.6), 0 2px 12px rgba(2, 6, 16, 0.95);
+    }
+
+    .brand-seal {
+      font-size: 0.68rem;
+      color: var(--accent-gold);
+      border: 1px solid rgba(230, 184, 125, 0.55);
+      padding: 0.08rem 0.4rem;
+      border-radius: 3px;
+      letter-spacing: 0.12em;
+      background: rgba(4, 10, 23, 0.35);
+    }
+
+    .nav-menu {
+      display: flex;
+      align-items: center;
+      gap: 0.15rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-item {
+      position: relative;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.88rem;
+      letter-spacing: 0.1em;
+      padding: 0.38rem 0.72rem;
+      border-radius: 999px;
+      transition: all 0.22s ease;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      font-family: var(--font-serif);
+      text-shadow: 0 2px 10px rgba(2, 6, 16, 0.95);
+    }
+
+    .nav-link:hover {
+      color: #ffffff;
+      background: rgba(196, 202, 255, 0.14);
+    }
+
+    /* 下拉選單 */
+    .dropdown-menu {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      min-width: 168px;
+      background: rgba(5, 13, 28, 0.86);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 0.45rem;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(6px);
+      transition: all 0.2s ease;
+      z-index: 50;
+    }
+
+    .nav-item:hover .dropdown-menu,
+    .nav-item:focus-within .dropdown-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(3px);
+    }
+
+    .dropdown-menu a {
+      display: block;
+      padding: 0.42rem 0.75rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.85rem;
+      border-radius: 6px;
+      transition: all 0.18s ease;
+    }
+
+    .dropdown-menu a:hover {
+      color: var(--accent-gold);
+      background: rgba(230, 184, 125, 0.15);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .quick-filter-wrap {
+      display: flex;
+      align-items: center;
+      background: rgba(4, 10, 23, 0.42);
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      padding: 0.28rem 0.8rem;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.25s ease;
+    }
+
+    .quick-filter-wrap:focus-within {
+      border-color: var(--accent-gold);
+      background: rgba(4, 10, 23, 0.68);
+    }
+
+    .quick-filter-input {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 0.8rem;
+      width: 112px;
+      outline: none;
+    }
+
+    .quick-filter-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Poems08 同款微控膠囊按鈕 */
+    .ghost-pill {
+      background: rgba(4, 10, 23, 0.42);
+      border: 1px solid rgba(196, 202, 255, 0.25);
+      color: #d6e4f5;
+      font-family: var(--font-serif);
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
+      padding: 0.34rem 0.85rem;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .ghost-pill:hover,
+    .ghost-pill.active {
+      color: #ffffff;
+      border-color: var(--accent-gold);
+      background: rgba(230, 184, 125, 0.18);
+    }
+
+    /* 主舞台：刻意留出上方觀景天際空間，讓明月與星河完整展現 */
+    .main-stage {
+      position: relative;
+      z-index: 2;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0 1.5rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2.2rem;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    /* 純淨賞景模式：隱藏前景介面，完整欣賞月夜神社畫卷 */
+    body.scenic-only .main-stage {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px);
+    }
+
+    /* 上方天際留白景觀帶（讓明月、銀河與遠山在首屏一覽無遺） */
+    .scenic-vista-spacer {
+      min-height: 24vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      text-align: center;
+      padding-bottom: 0.4rem;
+      pointer-events: none;
+    }
+
+    .vista-motto {
+      font-size: 0.92rem;
+      letter-spacing: 0.36em;
+      padding-left: 0.36em;
+      color: var(--text-secondary);
+      text-shadow: 0 2px 14px rgba(2, 6, 16, 0.98);
+      opacity: 0.88;
+    }
+
+    /* 中央功能帶：輕透薄霧設計，不遮掩湖面月波與鳥居 */
+    .hub-band {
+      display: grid;
+      grid-template-columns: 1.1fr 2.35fr 0.95fr;
+      gap: 1.25rem;
+      align-items: stretch;
+    }
+
+    .hub-panel {
+      background: var(--glass-veil);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      padding: 1.25rem 1.35rem;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(2, 6, 16, 0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .hub-panel:hover {
+      background: var(--glass-veil-hover);
+      border-color: var(--glass-border-hover);
+    }
+
+    .category-title {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--accent-gold);
+      margin-bottom: 0.7rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid rgba(196, 202, 255, 0.14);
+      text-shadow: 0 2px 12px rgba(2, 6, 16, 0.95);
+    }
+
+    /* 連結雲 */
+    .link-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.32rem 0.48rem;
+      font-size: 0.84rem;
+      line-height: 1.75;
+    }
+
+    .link-cloud a {
+      color: var(--text-primary);
+      text-decoration: none;
+      padding: 0.06rem 0.34rem;
+      border-radius: 4px;
+      border-bottom: 1px solid rgba(196, 202, 255, 0.22);
+      text-shadow: 0 1px 8px rgba(2, 6, 16, 0.95);
+      transition: all 0.2s ease;
+    }
+
+    .link-cloud a:hover {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-gold);
+      background: rgba(230, 184, 125, 0.14);
+    }
+
+    .link-cloud a.dimmed {
+      opacity: 0.16;
+      pointer-events: none;
+    }
+
+    .link-cloud a.highlighted {
+      color: #040a17;
+      background: var(--accent-gold);
+      border-bottom-color: transparent;
+      text-shadow: none;
+      font-weight: 600;
+    }
+
+    .sub-group-label {
+      width: 100%;
+      margin-top: 0.4rem;
+      padding-top: 0.32rem;
+      border-top: 1px dashed rgba(196, 202, 255, 0.16);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+    }
+
+    /* 三排搜尋中樞 */
+    .search-center {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .search-row-label {
+      min-width: 74px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      letter-spacing: 0.1em;
+      text-shadow: 0 1px 8px rgba(2, 6, 16, 0.95);
+      white-space: nowrap;
+    }
+
+    .hub-input {
+      flex: 1;
+      min-width: 120px;
+      background: rgba(4, 10, 23, 0.52);
+      border: 1px solid rgba(196, 202, 255, 0.25);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 0.9rem;
+      padding: 0.48rem 0.85rem;
+      border-radius: 7px;
+      outline: none;
+      transition: border-color 0.25s, background-color 0.25s;
+    }
+
+    .hub-input::placeholder {
+      color: rgba(196, 202, 255, 0.45);
+    }
+
+    .hub-input:focus {
+      border-color: var(--accent-gold);
+      background: rgba(4, 10, 23, 0.78);
+    }
+
+    .hub-select {
+      width: 132px;
+      background: rgba(4, 10, 23, 0.52);
+      border: 1px solid rgba(196, 202, 255, 0.25);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 0.85rem;
+      padding: 0.48rem 0.6rem;
+      border-radius: 7px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .hub-select:focus {
+      border-color: var(--accent-gold);
+    }
+
+    .hub-btn {
+      min-width: 64px;
+      background: rgba(230, 184, 125, 0.18);
+      border: 1px solid rgba(230, 184, 125, 0.52);
+      color: #fffaf0;
+      font-family: var(--font-serif);
+      font-size: 0.86rem;
+      letter-spacing: 0.12em;
+      padding: 0.48rem 0.9rem;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      white-space: nowrap;
+    }
+
+    .hub-btn:hover {
+      background: rgba(230, 184, 125, 0.34);
+      border-color: var(--accent-gold);
+      transform: translateY(-1px);
+    }
+
+    /* 常用工具按鈕 */
+    .utility-list {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .utility-btn {
+      background: rgba(4, 10, 23, 0.42);
+      border: 1px solid rgba(196, 202, 255, 0.22);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 0.86rem;
+      letter-spacing: 0.12em;
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      width: 100%;
+      max-width: 150px;
+    }
+
+    .utility-btn:hover {
+      color: var(--accent-gold);
+      border-color: var(--accent-gold);
+      background: rgba(230, 184, 125, 0.14);
+    }
+
+    /* 書籤閣區段標題與收合切換 */
+    .directory-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.25rem;
+    }
+
+    .directory-section-label {
+      font-size: 0.92rem;
+      letter-spacing: 0.22em;
+      color: var(--accent-gold);
+      text-shadow: 0 2px 10px rgba(2, 6, 16, 0.95);
+    }
+
+    /* 六大分類書籤網格（超輕透薄霧琉璃，不遮擋背景山水） */
+    .six-col-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 1rem;
+      transition: all 0.35s ease;
+    }
+
+    .six-col-grid.collapsed {
+      display: none;
+    }
+
+    .category-card {
+      background: var(--glass-veil);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 1.05rem 0.9rem;
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      box-shadow: 0 8px 24px rgba(2, 6, 16, 0.3);
+      transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+      text-align: center;
+    }
+
+    .category-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--glass-border-hover);
+      background: var(--glass-veil-hover);
+    }
+
+    /* 內建互動工具 Modal（抽獎程式 / 計算機） */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(2, 6, 16, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(6, 16, 36, 0.92);
+      border: 1px solid var(--glass-border-hover);
+      border-radius: 14px;
+      padding: 1.5rem;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      color: var(--accent-gold);
+      letter-spacing: 0.15em;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.3rem;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .modal-close:hover {
+      color: #ffffff;
+    }
+
+    .lottery-textarea {
+      width: 100%;
+      height: 110px;
+      background: rgba(3, 10, 24, 0.8);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      padding: 0.65rem;
+      font-size: 0.9rem;
+      resize: vertical;
+      margin-bottom: 0.85rem;
+    }
+
+    .lottery-result {
+      margin-top: 0.85rem;
+      padding: 0.85rem;
+      text-align: center;
+      border-radius: 8px;
+      background: rgba(230, 184, 125, 0.12);
+      border: 1px dashed rgba(230, 184, 125, 0.45);
+      color: var(--accent-gold);
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      min-height: 3.1rem;
+    }
+
+    .calc-display {
+      width: 100%;
+      background: rgba(3, 10, 24, 0.85);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      text-align: right;
+      font-size: 1.5rem;
+      color: #ffffff;
+      margin-bottom: 0.85rem;
+      letter-spacing: 0.08em;
+      overflow-x: auto;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+    }
+
+    .calc-key {
+      padding: 0.7rem;
+      border-radius: 7px;
+      border: 1px solid rgba(196, 202, 255, 0.22);
+      background: rgba(12, 28, 58, 0.65);
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .calc-key:hover {
+      background: rgba(230, 184, 125, 0.24);
+      border-color: var(--accent-gold);
+    }
+
+    .calc-key.op {
+      color: var(--accent-gold);
+      font-weight: 600;
+    }
+
+    .calc-key.eq {
+      background: rgba(230, 184, 125, 0.28);
+      border-color: var(--accent-gold);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* 頁尾 */
+    .site-footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      letter-spacing: 0.16em;
+      text-shadow: 0 2px 10px rgba(2, 6, 16, 0.95);
+      padding-top: 0.5rem;
+    }
+
+    /* 響應式斷點調整 */
+    @media (max-width: 1180px) {
+      .six-col-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .hub-band {
+        grid-template-columns: 1fr;
+      }
+
+      .scenic-vista-spacer {
+        min-height: 16vh;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .top-navbar {
+        padding: 0.75rem 1rem;
+      }
+
+      .six-col-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .search-row {
+        flex-wrap: wrap;
+      }
+
+      .search-row-label {
+        min-width: 100%;
+      }
+
+      .hub-select {
+        flex: 1;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .six-col-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 全螢幕動態月夜山村神社畫卷空景（採用 Poems08.html 完整構圖） -->
+  <canvas id="scenery-bg-canvas"></canvas>
+
+  <!-- 頂部導覽列（境隨心轉架構） -->
+  <header class="top-navbar">
+    <div class="nav-inner">
+      <a href="#top" class="brand-logo">
+       
+        <span class="brand-seal">月夜山境</span>
+      </a>
+
+      <div class="nav-actions">
+        <div class="quick-filter-wrap" title="輸入關鍵字即時篩選全站書籤">
+          <input type="text" id="bookmarkFilterInput" class="quick-filter-input" placeholder="篩選站內書籤...">
+          <span style="color: var(--text-muted); font-size: 0.82rem;">🔍</span>
+        </div>
+        <button type="button" id="scenicToggleBtn" class="ghost-pill" title="隱藏前景面板，純淨欣賞月夜神社畫卷">⛩ 賞景</button>
+        <button type="button" id="bgmBtn" class="ghost-pill" title="開啟/關閉夜風琴音">♪ 風吟</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主舞台 -->
+  <main class="main-stage" id="top">
+
+    <!-- 天際觀景留白區：讓右上明月與銀河完整展露不被遮擋 -->
+    <div class="scenic-vista-spacer" aria-hidden="true">
+      <p class="vista-motto">月照山湖水波靜 ‧ 風過鳥居萬象清</p>
+    </div>
+
+    <!-- 中央：AI 工具 + 三合一多功能搜尋中樞 + 常用工具 -->
+    <section class="hub-band" aria-label="AI 工具與多功能檢索中樞">
+      <!-- 左側：AI 工具 -->
+      <div class="hub-panel">
+        <h2 class="category-title" style="text-align: center;">AI 工具</h2>
+        <div class="link-cloud">
+          <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">AI S</a>
+          <a href="https://notebooklm.google.com/" target="_blank" rel="noopener noreferrer">N.B.lm</a>
+          <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a>
+          <a href="https://felo.ai/" target="_blank" rel="noopener noreferrer">Felo</a>
+          <a href="https://grok.com/" target="_blank" rel="noopener noreferrer">Grok</a>
+          <a href="https://opal.withgoogle.com/" target="_blank" rel="noopener noreferrer">Opal</a>
+          <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Chatgpt</a>
+          <a href="https://soundraw.io/" target="_blank" rel="noopener noreferrer">Soundraw</a>
+          <a href="https://www.napkin.ai/" target="_blank" rel="noopener noreferrer">Napkin</a>
+          <a href="https://www.perplexity.ai/" target="_blank" rel="noopener noreferrer">Perplexity</a>
+          <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener noreferrer">Copilot</a>
+        </div>
+      </div>
+
+      <!-- 中央：科普搜尋 / 學術搜尋 / 英文發音 -->
+      <div class="hub-panel">
+        <div class="search-center">
+          <!-- 1. 科普搜尋 (Google) -->
+          <form id="popularSearchForm" class="search-row">
+            <label for="popularQuery" class="search-row-label">科普搜尋</label>
+            <input type="text" id="popularQuery" class="hub-input" placeholder="輸入關鍵字..." required>
+            <select id="popularType" class="hub-select" aria-label="科普搜尋類型">
+              <option value="web" selected>網頁搜尋</option>
+              <option value="isch">圖片搜尋</option>
+              <option value="vid">影片搜尋</option>
+              <option value="scholar">學術搜尋</option>
+              <option value="translate">Google 翻譯</option>
+            </select>
+            <button type="submit" class="hub-btn">查詢</button>
+          </form>
+
+          <!-- 2. 學術搜尋 (NCBI) -->
+          <form id="ncbiSearchForm" action="https://www.ncbi.nlm.nih.gov/entrez/query.fcgi" method="POST" target="_blank" class="search-row">
+            <label for="ncbiTerm" class="search-row-label">學術搜尋</label>
+            <input type="text" id="ncbiTerm" name="term" class="hub-input" placeholder="Enter search term..." required>
+            <select id="ncbiDb" name="db" class="hub-select" aria-label="NCBI 資料庫">
+              <option value="PubMed" selected>PubMed</option>
+              <option value="protein">Protein</option>
+              <option value="nucleotide">Nucleotide</option>
+              <option value="structure">Structure</option>
+              <option value="genome">Genome</option>
+              <option value="gene">Gene</option>
+              <option value="pmc">PMC</option>
+              <option value="books">Books</option>
+              <option value="omim">OMIM</option>
+              <option value="mesh">MeSH</option>
+              <option value="taxonomy">Taxonomy</option>
+            </select>
+            <input type="hidden" name="SUBMIT" value="y">
+            <button type="submit" class="hub-btn">Go</button>
+          </form>
+
+          <!-- 3. 英文發音 (Web Speech API) -->
+          <form id="englishSpeechForm" class="search-row">
+            <label for="englishWordInput" class="search-row-label">英文發音</label>
+            <input type="text" id="englishWordInput" class="hub-input" placeholder="Enter English words..." required>
+            <select id="speechModeSelect" class="hub-select" aria-label="發音模式">
+              <option value="slow-normal" selected>慢速 → 正常</option>
+              <option value="normal">正常語速</option>
+              <option value="slow">慢速朗讀</option>
+              <option value="cambridge">劍橋字典查詢</option>
+            </select>
+            <button type="submit" id="pronounceBtn" class="hub-btn">發音</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 右側：常用工具 -->
+      <div class="hub-panel">
+        <h2 class="category-title" style="text-align: center;">常用工具</h2>
+        <div class="utility-list">
+          <button type="button" class="utility-btn" data-open-modal="lotteryModal">抽獎程式</button>
+          <a href="https://sites.google.com/view/randselect/?authuser=0" class="utility-btn" style="text-align: center; text-decoration: none; display: inline-block;">摸彩合輯</a>
+          <button type="button" class="utility-btn" data-open-modal="calcModal">計算機</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 書籤閣控制列：可一鍵收合全站書籤以露出更多山湖與鳥居畫卷 -->
+    <div class="directory-section-header">
+      <span class="directory-section-label">⸻ 山居書籤閣 ⸻</span>
+      <button type="button" id="toggleBookmarksBtn" class="ghost-pill">收合書籤閣 ▴</button>
+    </div>
+
+    <!-- 核心六大分類網格 -->
+    <section class="six-col-grid bookmark-grid-group" aria-label="核心網站導覽">
+      <!-- 1. 入口平台 -->
+      <div class="category-card">
+        <h2 class="category-title">入口平台</h2>
+        <div class="link-cloud">
+          <a href="https://www.google.com/" target="_blank" rel="noopener noreferrer">Google</a>
+          <a href="https://www.msn.com/zh-tw" target="_blank" rel="noopener noreferrer">Msn</a>
+          <a href="https://www.pchome.com.tw/" target="_blank" rel="noopener noreferrer">Pchome</a>
+          <a href="https://tw.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo</a>
+          <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a>
+          <a href="https://duckduckgo.com/" target="_blank" rel="noopener noreferrer">DuckDuckgo</a>
+          <a href="https://www.icloud.com/" target="_blank" rel="noopener noreferrer">Icloud</a>
+          <a href="https://www.office.com/" target="_blank" rel="noopener noreferrer">Office</a>
+          <a href="https://onedrive.live.com/" target="_blank" rel="noopener noreferrer">Onedrive</a>
+          <a href="https://github.com/" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+
+      <!-- 2. Google -->
+      <div class="category-card">
+        <h2 class="category-title">Google</h2>
+        <div class="link-cloud">
+          <a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail</a>
+          <a href="https://drive.google.com/" target="_blank" rel="noopener noreferrer">雲端硬碟</a>
+          <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">日曆</a>
+          <a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">翻譯</a>
+          <a href="https://photos.google.com/" target="_blank" rel="noopener noreferrer">Photos</a>
+		  <a href="https://forms.google.com/" target="_blank" rel="noopener noreferrer">Form</a>
+          <a href="https://maps.google.com/" target="_blank" rel="noopener noreferrer">地圖</a>
+          <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a>
+          <a href="https://images.google.com/" target="_blank" rel="noopener noreferrer">圖片搜尋</a>
+          <a href="https://workspace.google.com/" target="_blank" rel="noopener noreferrer">協作平台</a>
+          <a href="https://music.youtube.com/" target="_blank" rel="noopener noreferrer">Music</a>
+          <a href="https://keep.google.com/" target="_blank" rel="noopener noreferrer">Keep</a>
+          <a href="https://fonts.google.com/" target="_blank" rel="noopener noreferrer">Fonts</a>
+          <a href="https://patents.google.com/" target="_blank" rel="noopener noreferrer">Patents</a>
+          <a href="https://scholar.google.com/" target="_blank" rel="noopener noreferrer">Scholar</a>
+          <a href="https://classroom.google.com/" target="_blank" rel="noopener noreferrer">Classroom</a>
+          <a href="https://meet.google.com/" target="_blank" rel="noopener noreferrer">Meet</a>
+          <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">colab</a>
+          <a href="https://lookerstudio.google.com/" target="_blank" rel="noopener noreferrer">Looker</a>          
+        </div>
+      </div>
+
+      <!-- 3. CTUST -->
+      <div class="category-card">
+        <h2 class="category-title">CTUST</h2>
+        <div class="link-cloud">
+          <a href="https://www.ctust.edu.tw/" target="_blank">首頁</a>
+		  <a href="https://eip.ctust.edu.tw/" target="_blank" rel="noopener noreferrer">EIP</a>
+          <a href="https://adm.ctust.edu.tw/CTUST/" target="_blank" rel="noopener noreferrer">校務系統</a>
+          <a href="https://tronclass.ctust.edu.tw/" target="_blank" rel="noopener noreferrer">數位學習網</a>
+          <a href="https://edoc2.ctust.edu.tw/index.asp" target="_blank" rel="noopener noreferrer">電子公文系統</a>
+          <a href="https://ccservice.ctust.edu.tw/ctust3g/Function/CR/dep/adlogin.aspx" target="_blank" rel="noopener noreferrer">Course</a>
+          <a href="https://sites.google.com/gtrial.ctust.edu.tw/mt-exam/" target="_blank" rel="noopener noreferrer">國考平台</a>
+          <a href="https://docs.google.com/spreadsheets/d/1WSr1AI3eTZ889PnkgI32bc4d_zB4oYwVUrIfdZfyoE8/edit?gid=1798397565#gid=1798397565" target="_blank" rel="noopener noreferrer">分機</a>
+          <a href="http://120.107.0.249/top100.php" target="_blank" rel="noopener noreferrer">網路流量</a>
+          <a href="https://ccservice.ctust.edu.tw/ctust3g/Q01/Q01QueryTel.aspx" target="_blank" rel="noopener noreferrer">分機查詢</a>
+          <a href="https://acserv.ctust.edu.tw/CTUST_Linequery/" target="_blank" rel="noopener noreferrer">匯款</a>
+          <a href="https://docs.google.com/spreadsheets/d/1WdeANOhuXu7ZmSoO60oPqs-1ampa6PY2/edit?gid=1118148653#gid=1118148653" target="_blank" rel="noopener noreferrer">115晨會</a>
+          <a href="https://sites.google.com/gtrial.ctust.edu.tw/116oaic/" target="_blank" rel="noopener noreferrer">OAIC116</a>
+          <a href="https://www.ctust.edu.tw/" target="_blank" rel="noopener noreferrer">ISA</a>
+        </div>
+      </div>
+
+      <!-- 4. Bioinfor -->
+      <div class="category-card">
+        <h2 class="category-title">Bioinfor</h2>
+        <div class="link-cloud">
+          <a href="https://www.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">NCBI</a>
+          <a href="https://pubmed.ncbi.nlm.nih.gov/" target="_blank" rel="noopener noreferrer">Pubmed</a>
+          <a href="https://blast.ncbi.nlm.nih.gov/Blast.cgi" target="_blank" rel="noopener noreferrer">Blast</a>
+          <a href="https://www.rcsb.org/" target="_blank" rel="noopener noreferrer">RCSB</a>
+          <a href="https://www.ebi.ac.uk/" target="_blank" rel="noopener noreferrer">EBI</a>
+          <a href="https://www.expasy.org/" target="_blank" rel="noopener noreferrer">Expasy</a>
+          <a href="https://string-db.org/" target="_blank" rel="noopener noreferrer">String</a>
+          <a href="https://www.ebi.ac.uk/thornton-srv/databases/pdbsum/" target="_blank" rel="noopener noreferrer">PDBSum</a>
+          <a href="https://www.bioinformatics.org/sms2/" target="_blank" rel="noopener noreferrer">SMS2</a>
+          <a href="https://www.ncbi.nlm.nih.gov/Structure/icn3d/" target="_blank" rel="noopener noreferrer">iCB</a>
+          <a href="https://www.bioinformatics.nl/emboss-explorer/" target="_blank" rel="noopener noreferrer">Emboss</a>
+          <a href="https://www.protocols.io/" target="_blank" rel="noopener noreferrer">Protocols</a>
+          <a href="https://www.ebi.ac.uk/jdispatcher/msa/clustalo" target="_blank" rel="noopener noreferrer">ClusPro</a>
+          <a href="https://www.iedb.org/" target="_blank" rel="noopener noreferrer">Epitope</a>
+          <a href="https://www.uniprot.org/" target="_blank" rel="noopener noreferrer">Define</a>
+          <a href="https://www.snpedia.com/" target="_blank" rel="noopener noreferrer">SNPedia</a>
+          <a href="https://www.ebi.ac.uk/jdispatcher/msa/clustalo" target="_blank" rel="noopener noreferrer">ClustalO</a>
+          <a href="https://www.ncbi.nlm.nih.gov/Structure/icn3d/" target="_blank" rel="noopener noreferrer">iCn3D</a>
+          <a href="https://alphafold.ebi.ac.uk/" target="_blank" rel="noopener noreferrer">Alphafold2</a>
+          <a href="https://usegalaxy.org/" target="_blank" rel="noopener noreferrer">Galaxy</a>
+        </div>
+      </div>
+
+      <!-- 5. 線上編輯 -->
+      <div class="category-card">
+        <h2 class="category-title">線上編輯</h2>
+        <div class="link-cloud">
+          <a href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">Canva</a>
+          <a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer">Pinterest</a>
+          <a href="https://www.photopea.com/" target="_blank" rel="noopener noreferrer">Photopea</a>
+          <a href="https://coggle.it/" target="_blank" rel="noopener noreferrer">心智圖</a>
+          <a href="https://coggle.it/" target="_blank" rel="noopener noreferrer">Coggle</a>
+          <a href="https://pixlr.com/" target="_blank" rel="noopener noreferrer">Pixlr</a>
+          <a href="https://autodraw.com/" target="_blank" rel="noopener noreferrer">Autodraw</a>
+          <a href="https://docs.google.com/" target="_blank" rel="noopener noreferrer">Docs</a>
+          <a href="https://sheets.google.com/" target="_blank" rel="noopener noreferrer">Sheet</a>
+          <a href="https://slides.google.com/" target="_blank" rel="noopener noreferrer">Gslide</a>
+          <a href="https://www.office.com/launch/word" target="_blank" rel="noopener noreferrer">Word</a>
+          <a href="https://photoshop.adobe.com/" target="_blank" rel="noopener noreferrer">Photoshop</a>
+          <a href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">Whats</a>
+          <a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Python</a>
+          <a href="https://app.diagrams.net/" target="_blank" rel="noopener noreferrer">draw.io</a>
+          <a href="https://picwish.com/" target="_blank" rel="noopener noreferrer">Picwish</a>
+          <a href="https://wordart.com/" target="_blank" rel="noopener noreferrer">WordArt</a>
+          <a href="https://bento.me/" target="_blank" rel="noopener noreferrer">Bento</a>
+        </div>
+      </div>
+
+      <!-- 6. 素材 -->
+      <div class="category-card">
+        <h2 class="category-title">素材</h2>
+        <div class="link-cloud">
+          <a href="https://www.100font.com/" target="_blank" rel="noopener noreferrer">全字庫</a>
+          <a href="https://cc0.wf/" target="_blank" rel="noopener noreferrer">CC0</a>
+          <a href="https://www.pexels.com/" target="_blank" rel="noopener noreferrer">Pexels</a>
+          <a href="https://unsplash.com/" target="_blank" rel="noopener noreferrer">Unsplash</a>
+          <a href="https://openclipart.org/" target="_blank" rel="noopener noreferrer">Openclipart</a>
+          <a href="https://www.librestock.com/" target="_blank" rel="noopener noreferrer">Librestock</a>
+          <a href="https://www.iconfinder.com/" target="_blank" rel="noopener noreferrer">Iconfinder</a>
+          <a href="https://www.flaticon.com/" target="_blank" rel="noopener noreferrer">flaticon</a>
+          <a href="https://www.videvo.net/" target="_blank" rel="noopener noreferrer">Videvo</a>
+          <a href="https://ncs.io/" target="_blank" rel="noopener noreferrer">NCS</a>
+          <a href="https://www.1ppt.com/" target="_blank" rel="noopener noreferrer">1ppt</a>
+          <a href="https://slidescarnival.com/" target="_blank" rel="noopener noreferrer">Slidescarnival</a>
+          <a href="https://www.presentationgo.com/" target="_blank" rel="noopener noreferrer">Presentationgo</a>
+          <a href="https://www.ypppt.com/" target="_blank" rel="noopener noreferrer">YPPPT</a>
+          <a href="https://www.shufazidian.com/" target="_blank" rel="noopener noreferrer">書法字</a>
+          <a href="https://colorhunt.co/" target="_blank" rel="noopener noreferrer">配色</a>
+          <a href="https://www.dafont.com/" target="_blank" rel="noopener noreferrer">藝術字Fonts</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 延伸六大分類網格 -->
+    <section class="six-col-grid bookmark-grid-group" aria-label="延伸資料庫與生活工具">
+      <!-- 1. 資料庫 -->
+      <div class="category-card">
+        <h2 class="category-title">資料庫</h2>
+        <div class="link-cloud">
+          <a href="https://udb.moe.edu.tw/" target="_blank" rel="noopener noreferrer">大專資訊公開</a>
+          <a href="https://stats.moe.gov.tw/" target="_blank" rel="noopener noreferrer">教育統計查詢</a>
+          <a href="https://udb.moe.edu.tw/" target="_blank" rel="noopener noreferrer">互動式大專校院資料</a>
+          <a href="https://edu.law.moe.gov.tw/" target="_blank" rel="noopener noreferrer">教育部法規</a>
+          <a href="https://law.moj.gov.tw/" target="_blank" rel="noopener noreferrer">全國法規</a>
+          <a href="https://info.nhi.gov.tw/INAE3000/INAE3000S01" target="_blank" rel="noopener noreferrer">藥品資料庫</a>
+          <a href="https://nidss.cdc.gov.tw/" target="_blank" rel="noopener noreferrer">傳染病統計</a>
+          <a href="https://www.nhi.gov.tw/" target="_blank" rel="noopener noreferrer">國家網路藥典</a>
+          <a href="https://www.cha.gov.tw/" target="_blank" rel="noopener noreferrer">毒化物</a>
+          <a href="https://earnings.dgbas.gov.tw/" target="_blank" rel="noopener noreferrer">薪資查詢</a>
+          <a href="https://www.104.com.tw/" target="_blank" rel="noopener noreferrer">產業人力供需</a>
+          <a href="https://www.moe.gov.tw/" target="_blank" rel="noopener noreferrer">同等學歷</a>
+        </div>
+      </div>
+
+      <!-- 2. Myself -->
+      <div class="category-card" id="myself-card">
+        <h2 class="category-title">Myself</h2>
+        <div class="link-cloud">
+          <a href="index.html">Windlessday</a>
+          <a href="new_page_13.html">Notes</a>
+          <a href="poems.html">隨風逐流</a>
+          <a href="poems.html">無風的日子</a>
+          <a href="https://www.sow.org.tw/" target="_blank" rel="noopener noreferrer">生態協會</a>
+          <a href="Poems08.html">雪落 ‧ 深邃</a>
+          <a href="vplayer/studio.html">旅圖</a>
+          <a href="oracle1/oracle1.html">麗澤</a>
+          <a href="bugya/index.html">Tplink</a>
+          <a href="oracle2/oracle2.html">Centuar1</a>
+          <div class="sub-group-label">Database</div>
+          <a href="https://www.dxo.com/" target="_blank" rel="noopener noreferrer">DXO</a>
+          <a href="https://mixkit.co/" target="_blank" rel="noopener noreferrer">Mixkit</a>
+          <a href="https://screen.studio/" target="_blank" rel="noopener noreferrer">Screen</a>
+          <a href="https://github.com/" target="_blank" rel="noopener noreferrer">克隆</a>
+        </div>
+      </div>
+
+      <!-- 3. GIS -->
+      <div class="category-card">
+        <h2 class="category-title">GIS</h2>
+        <div class="link-cloud">
+          <a href="https://maps.nlsc.gov.tw/" target="_blank" rel="noopener noreferrer">地籍圖資</a>
+          <a href="https://www.numbeo.com/" target="_blank" rel="noopener noreferrer">Numbeo</a>
+          <a href="https://tbn.biodiv.tw/" target="_blank" rel="noopener noreferrer">台灣野生動物</a>
+          <a href="https://www.cwa.gov.tw/" target="_blank" rel="noopener noreferrer">雲圖</a>
+          <a href="https://www.xcskies.com/" target="_blank" rel="noopener noreferrer">XCSkies</a>
+          <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">風場</a>
+          <a href="https://www.windy.com/" target="_blank" rel="noopener noreferrer">Windy</a>
+          <a href="https://datamap.gov.tw/" target="_blank" rel="noopener noreferrer">Datamap</a>
+          <a href="https://tw.live/" target="_blank" rel="noopener noreferrer">即時影像</a>
+          <a href="https://www.ey.gov.tw/" target="_blank" rel="noopener noreferrer">E政府</a>
+          <a href="https://www.wra.gov.tw/" target="_blank" rel="noopener noreferrer">水利署</a>
+          <a href="https://www.msn.com/zh-tw/weather" target="_blank" rel="noopener noreferrer">MSN</a>
+          <a href="https://www.biodiv.tw/" target="_blank" rel="noopener noreferrer">BioMS</a>
+          <a href="https://www.natgeomedia.com/" target="_blank" rel="noopener noreferrer">國家地理</a>
+        </div>
+      </div>
+
+      <!-- 4. 學習 -->
+      <div class="category-card">
+        <h2 class="category-title">學習</h2>
+        <div class="link-cloud">
+          <a href="https://www.r-project.org/" target="_blank" rel="noopener noreferrer">R教學</a>
+          <a href="https://www.stat.gov.tw/" target="_blank" rel="noopener noreferrer">統計</a>
+          <a href="https://www.ted.com/" target="_blank" rel="noopener noreferrer">TED</a>
+          <a href="https://www.openedu.tw/" target="_blank" rel="noopener noreferrer">Openedu</a>
+          <div class="sub-group-label">字典與語言</div>
+          <a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">Google</a>
+          <a href="https://dictionary.cambridge.org/" target="_blank" rel="noopener noreferrer">Cambridge</a>
+          <a href="https://www.oxfordlearnersdictionaries.com/" target="_blank" rel="noopener noreferrer">Oxford Dictionary</a>
+          <a href="https://tw.dictionary.search.yahoo.com/" target="_blank" rel="noopener noreferrer">查查</a>
+          <a href="https://netspeak.org/" target="_blank" rel="noopener noreferrer">Netspeak</a>
+          <a href="https://tw.voicetube.com/" target="_blank" rel="noopener noreferrer">Voicetube</a>
+          <a href="https://www.kangxizidian.com/" target="_blank" rel="noopener noreferrer">康熙字典</a>
+          <a href="https://terms.naer.edu.tw/" target="_blank" rel="noopener noreferrer">學術名詞</a>
+          <a href="https://forvo.com/" target="_blank" rel="noopener noreferrer">英文發音</a>
+          <a href="https://youglish.com/" target="_blank" rel="noopener noreferrer">YouGlish</a>
+          <a href="https://www.deepl.com/" target="_blank" rel="noopener noreferrer">DeepL</a>
+          <a href="https://www.chinesecj.com/" target="_blank" rel="noopener noreferrer">倉頡字典</a>
+        </div>
+      </div>
+
+      <!-- 5. 工具 -->
+      <div class="category-card">
+        <h2 class="category-title">工具</h2>
+        <div class="link-cloud">
+          <a href="https://www.iloveimg.com/crop-image" target="_blank" rel="noopener noreferrer">圖床</a>
+          <a href="https://takeafile.com/" target="_blank" rel="noopener noreferrer">Takeafile</a>
+          <a href="https://palette.fm/" target="_blank" rel="noopener noreferrer">上色</a>
+          <a href="https://telegra.ph/" target="_blank" rel="noopener noreferrer">Telegraph</a>
+          <a href="https://evernote.com/" target="_blank" rel="noopener noreferrer">Evernote</a>
+          <a href="https://www.ilovepdf.com/" target="_blank" rel="noopener noreferrer">pdf工具</a>
+          <a href="https://imglarger.com/" target="_blank" rel="noopener noreferrer">圖片放大</a>
+          <a href="https://www.google.com/keep/" target="_blank" rel="noopener noreferrer">存證</a>
+          <a href="https://imglarger.com/" target="_blank" rel="noopener noreferrer">Imglarger</a>
+          <a href="https://ttsmaker.com/" target="_blank" rel="noopener noreferrer">TTSmaker</a>
+          <a href="https://www.51ape.com/" target="_blank" rel="noopener noreferrer">大五人格</a>
+          <div class="sub-group-label">生活交通</div>
+          <a href="https://www.thsrc.com.tw/" target="_blank" rel="noopener noreferrer">高鐵</a>
+          <a href="https://www.railway.gov.tw/" target="_blank" rel="noopener noreferrer">台鐵</a>
+          <a href="https://www.fetc.net.tw/" target="_blank" rel="noopener noreferrer">ETC</a>
+          <a href="https://www.cht.com.tw/" target="_blank" rel="noopener noreferrer">中華電信</a>
+          <a href="https://www.tbc.net.tw/" target="_blank" rel="noopener noreferrer">TBC</a>
+          <a href="https://www.whatismyip.com/" target="_blank" rel="noopener noreferrer">MyIP</a>
+          <a href="https://fast.com/" target="_blank" rel="noopener noreferrer">Fast</a>
+        </div>
+      </div>
+
+      <!-- 6. News -->
+      <div class="category-card">
+        <h2 class="category-title">News</h2>
+        <div class="link-cloud">
+          <a href="https://news.google.com/" target="_blank" rel="noopener noreferrer">Google</a>
+          <a href="https://www.nownews.com/" target="_blank" rel="noopener noreferrer">NowNews</a>
+          <a href="https://udn.com/" target="_blank" rel="noopener noreferrer">聯合</a>
+          <a href="https://www.ltn.com.tw/" target="_blank" rel="noopener noreferrer">自由</a>
+          <a href="https://www.chinatimes.com/" target="_blank" rel="noopener noreferrer">中天</a>
+          <a href="https://www.ctv.com.tw/" target="_blank" rel="noopener noreferrer">中視</a>
+          <a href="https://www.techbang.com/" target="_blank" rel="noopener noreferrer">Techbang</a>
+          <a href="https://www.mobile01.com/" target="_blank" rel="noopener noreferrer">Mobile01</a>
+          <div class="sub-group-label">Economy 財經</div>
+          <a href="https://www.bot.com.tw/" target="_blank" rel="noopener noreferrer">台銀</a>
+          <a href="https://www.post.gov.tw/" target="_blank" rel="noopener noreferrer">郵局</a>
+          <a href="https://www.jihsunbank.com.tw/" target="_blank" rel="noopener noreferrer">日盛</a>
+          <a href="https://www.tcb-bank.com.tw/" target="_blank" rel="noopener noreferrer">合庫</a>
+          <a href="https://www.ctbcbank.com/" target="_blank" rel="noopener noreferrer">中國信託</a>
+          <a href="https://www.cathaybk.com.tw/" target="_blank" rel="noopener noreferrer">國泰</a>
+          <a href="https://www.skbank.com.tw/" target="_blank" rel="noopener noreferrer">新光</a>
+          <a href="https://www.skl.com.tw/" target="_blank" rel="noopener noreferrer">新光證</a>
+          <a href="https://www.jpmorgan.com/" target="_blank" rel="noopener noreferrer">JPM</a>
+          <a href="https://ebill.ba.org.tw/" target="_blank" rel="noopener noreferrer">e-Bill</a>
+          <a href="https://www.etax.nat.gov.tw/" target="_blank" rel="noopener noreferrer">退稅</a>
+          <a href="https://www.google.com/finance/quote/SOX:INDEXNASDAQ" target="_blank" rel="noopener noreferrer">SOX</a>
+          <a href="https://www.fundclear.com.tw/" target="_blank" rel="noopener noreferrer">Fund</a>
+          <a href="https://www.anue.com/" target="_blank" rel="noopener noreferrer">Fund2</a>
+          <a href="https://www.wantgoo.com/" target="_blank" rel="noopener noreferrer">Wantgoo</a>
+          <a href="https://www.cmoney.tw/" target="_blank" rel="noopener noreferrer">Cmoney</a>
+          <a href="https://www.google.com/finance/" target="_blank" rel="noopener noreferrer">Google</a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      境隨心轉 ‧ 月夜山村版 &nbsp;|&nbsp; Windlessday Personal Portal
+    </footer>
+  </main>
+
+  <!-- 內建工具視窗 1：抽獎程式 -->
+  <div class="modal-backdrop" id="lotteryModal" role="dialog" aria-modal="true" aria-labelledby="lotteryTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="lotteryTitle">雅集抽獎程式</h3>
+        <button type="button" class="modal-close" data-close-modal="lotteryModal" aria-label="關閉">&times;</button>
+      </div>
+      <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 0.5rem;">請輸入名單（每行一筆或以逗號分隔）：</p>
+      <textarea id="lotteryNames" class="lottery-textarea" placeholder="例如：&#10;王小明&#10;林雅婷&#10;陳建宏&#10;張語彤">王小明
+林雅婷
+陳建宏
+張語彤
+李俊傑</textarea>
+      <div style="display: flex; gap: 0.5rem;">
+        <button type="button" id="drawLotteryBtn" class="hub-btn" style="flex: 1;">開始抽籤</button>
+        <button type="button" id="clearLotteryBtn" class="utility-btn" style="max-width: 90px;">清空</button>
+      </div>
+      <div class="lottery-result" id="lotteryResultDisplay">靜候開獎</div>
+    </div>
+  </div>
+
+  <!-- 內建工具視窗 2：隨身計算機 -->
+  <div class="modal-backdrop" id="calcModal" role="dialog" aria-modal="true" aria-labelledby="calcTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="calcTitle">隨身計算機</h3>
+        <button type="button" class="modal-close" data-close-modal="calcModal" aria-label="關閉">&times;</button>
+      </div>
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-grid">
+        <button type="button" class="calc-key op" data-calc="C">C</button>
+        <button type="button" class="calc-key op" data-calc="(">(</button>
+        <button type="button" class="calc-key op" data-calc=")">)</button>
+        <button type="button" class="calc-key op" data-calc="/">÷</button>
+
+        <button type="button" class="calc-key" data-calc="7">7</button>
+        <button type="button" class="calc-key" data-calc="8">8</button>
+        <button type="button" class="calc-key" data-calc="9">9</button>
+        <button type="button" class="calc-key op" data-calc="*">×</button>
+
+        <button type="button" class="calc-key" data-calc="4">4</button>
+        <button type="button" class="calc-key" data-calc="5">5</button>
+        <button type="button" class="calc-key" data-calc="6">6</button>
+        <button type="button" class="calc-key op" data-calc="-">−</button>
+
+        <button type="button" class="calc-key" data-calc="1">1</button>
+        <button type="button" class="calc-key" data-calc="2">2</button>
+        <button type="button" class="calc-key" data-calc="3">3</button>
+        <button type="button" class="calc-key op" data-calc="+">+</button>
+
+        <button type="button" class="calc-key" data-calc="0">0</button>
+        <button type="button" class="calc-key" data-calc=".">.</button>
+        <button type="button" class="calc-key op" data-calc="DEL">⌫</button>
+        <button type="button" class="calc-key eq" data-calc="=">=</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 科普搜尋（Google 多模式）
+    // =========================================================================
+    document.getElementById("popularSearchForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const q = document.getElementById("popularQuery").value.trim();
+      const type = document.getElementById("popularType").value;
+      if (!q) return;
+
+      let targetUrl = "";
+      if (type === "scholar") {
+        targetUrl = "https://scholar.google.com/scholar?q=" + encodeURIComponent(q);
+      } else if (type === "translate") {
+        targetUrl = "https://translate.google.com/?sl=auto&tl=zh-TW&text=" + encodeURIComponent(q);
+      } else if (type === "web") {
+        targetUrl = "https://www.google.com/search?q=" + encodeURIComponent(q);
+      } else {
+        targetUrl = "https://www.google.com/search?q=" + encodeURIComponent(q) + "&tbm=" + type;
+      }
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
+    });
+
+    // =========================================================================
+    // 2. 英文發音工具（支援「慢速 → 正常」雙遍朗讀與字典查詢）
+    // =========================================================================
+    document.getElementById("englishSpeechForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      const word = document.getElementById("englishWordInput").value.trim();
+      const mode = document.getElementById("speechModeSelect").value;
+      if (!word) return;
+
+      if (mode === "cambridge") {
+        window.open("https://dictionary.cambridge.org/zht/詞典/英語-漢語-繁體/" + encodeURIComponent(word), "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+
+      const speakEn = (rate) => {
+        const utter = new SpeechSynthesisUtterance(word);
+        utter.lang = "en-US";
+        utter.rate = rate;
+        utter.pitch = 0.96;
+        return utter;
+      };
+
+      if (mode === "slow-normal") {
+        const firstSlow = speakEn(0.62);
+        const secondNormal = speakEn(0.95);
+        firstSlow.onend = () => {
+          setTimeout(() => window.speechSynthesis.speak(secondNormal), 320);
+        };
+        window.speechSynthesis.speak(firstSlow);
+      } else if (mode === "slow") {
+        window.speechSynthesis.speak(speakEn(0.62));
+      } else {
+        window.speechSynthesis.speak(speakEn(0.95));
+      }
+    });
+
+    // =========================================================================
+    // 3. 全站書籤即時篩選高亮 & 書籤閣收合 / 賞景模式切換
+    // =========================================================================
+    const bookmarkFilterInput = document.getElementById("bookmarkFilterInput");
+    const bookmarkGrids = document.querySelectorAll(".bookmark-grid-group");
+    const toggleBookmarksBtn = document.getElementById("toggleBookmarksBtn");
+    let bookmarksCollapsed = false;
+
+    function setBookmarksCollapsed(collapsed) {
+      bookmarksCollapsed = collapsed;
+      bookmarkGrids.forEach(grid => grid.classList.toggle("collapsed", collapsed));
+      toggleBookmarksBtn.textContent = collapsed ? "展開書籤閣 ▾" : "收合書籤閣 ▴";
+    }
+
+    toggleBookmarksBtn.addEventListener("click", () => {
+      setBookmarksCollapsed(!bookmarksCollapsed);
+    });
+
+    bookmarkFilterInput.addEventListener("input", () => {
+      const keyword = bookmarkFilterInput.value.trim().toLowerCase();
+      if (keyword && bookmarksCollapsed) {
+        setBookmarksCollapsed(false);
+      }
+      const allLinks = document.querySelectorAll(".link-cloud a");
+
+      allLinks.forEach((link) => {
+        if (!keyword) {
+          link.classList.remove("dimmed", "highlighted");
+          return;
+        }
+        const text = link.textContent.toLowerCase();
+        if (text.includes(keyword)) {
+          link.classList.remove("dimmed");
+          link.classList.add("highlighted");
+        } else {
+          link.classList.remove("highlighted");
+          link.classList.add("dimmed");
+        }
+      });
+    });
+
+    // 純淨賞景模式切換
+    const scenicToggleBtn = document.getElementById("scenicToggleBtn");
+    scenicToggleBtn.addEventListener("click", () => {
+      const isScenic = document.body.classList.toggle("scenic-only");
+      scenicToggleBtn.classList.toggle("active", isScenic);
+      scenicToggleBtn.textContent = isScenic ? "⛩ 顯示面板" : "⛩ 賞景";
+    });
+
+    // =========================================================================
+    // 4. 內建工具視窗（抽獎程式與計算機）
+    // =========================================================================
+    document.querySelectorAll("[data-open-modal]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        const modalId = btn.getAttribute("data-open-modal");
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.add("open");
+      });
+    });
+
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const modalId = btn.getAttribute("data-close-modal");
+        const modal = document.getElementById(modalId);
+        if (modal) modal.classList.remove("open");
+      });
+    });
+
+    document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) backdrop.classList.remove("open");
+      });
+    });
+
+    document.getElementById("drawLotteryBtn").addEventListener("click", () => {
+      const raw = document.getElementById("lotteryNames").value;
+      const list = raw.split(/[\n,，、]+/).map(s => s.trim()).filter(Boolean);
+      const display = document.getElementById("lotteryResultDisplay");
+
+      if (list.length === 0) {
+        display.textContent = "請先輸入抽獎名單";
+        return;
+      }
+
+      let ticks = 0;
+      const timer = setInterval(() => {
+        const rand = list[Math.floor(Math.random() * list.length)];
+        display.textContent = "🎲 " + rand;
+        ticks++;
+        if (ticks >= 14) {
+          clearInterval(timer);
+          const winner = list[Math.floor(Math.random() * list.length)];
+          display.textContent = "🎉 中選：" + winner;
+        }
+      }, 65);
+    });
+
+    document.getElementById("clearLotteryBtn").addEventListener("click", () => {
+      document.getElementById("lotteryNames").value = "";
+      document.getElementById("lotteryResultDisplay").textContent = "靜候開獎";
+    });
+
+    let calcExpr = "";
+    const calcDisplay = document.getElementById("calcDisplay");
+    document.querySelectorAll("[data-calc]").forEach((key) => {
+      key.addEventListener("click", () => {
+        const val = key.getAttribute("data-calc");
+        if (val === "C") {
+          calcExpr = "";
+          calcDisplay.textContent = "0";
+        } else if (val === "DEL") {
+          calcExpr = calcExpr.slice(0, -1);
+          calcDisplay.textContent = calcExpr || "0";
+        } else if (val === "=") {
+          try {
+            if (!/^[0-9+\-*/().\s]+$/.test(calcExpr)) throw new Error("Invalid");
+            const result = Function('"use strict";return (' + calcExpr + ')')();
+            calcExpr = String(Number.isFinite(result) ? Number(result.toFixed(8)) : "Error");
+            calcDisplay.textContent = calcExpr;
+          } catch {
+            calcDisplay.textContent = "格式錯誤";
+            calcExpr = "";
+          }
+        } else {
+          calcExpr += val;
+          calcDisplay.textContent = calcExpr;
+        }
+      });
+    });
+
+    // =========================================================================
+    // 5. 全螢幕動態「月夜山村神社」畫卷空景（完整採用 Poems08.html 畫卷架構）
+    // =========================================================================
+    function initSceneryCanvas() {
+      const canvas = document.getElementById("scenery-bg-canvas");
+      const ctx = canvas.getContext("2d");
+      let w = canvas.width = window.innerWidth;
+      let h = canvas.height = window.innerHeight;
+
+      window.addEventListener("resize", () => {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+      });
+
+      // 固定比例星辰
+      const stars = Array.from({ length: 95 }, (_, i) => ({
+        rx: ((i * 173 + 29) % 1000) / 1000,
+        ry: ((i * 97 + 41) % 1000) / 1000 * 0.62,
+        r: (i % 3 === 0) ? 1.45 : 0.8,
+        phase: i * 0.7,
+        isGold: i % 5 === 0
+      }));
+
+      // 林間緩緩飛舞的流螢
+      const fireflies = Array.from({ length: 16 }, () => ({
+        x: Math.random() * w,
+        y: h * (0.48 + Math.random() * 0.44),
+        vx: (Math.random() - 0.5) * 0.32,
+        vy: (Math.random() - 0.5) * 0.22,
+        phase: Math.random() * Math.PI * 2,
+        isWarm: Math.random() > 0.55
+      }));
+
+      let tick = 0;
+
+      function render() {
+        tick += 0.018;
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. 深邃藍夜天幕漸層
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+        skyGrad.addColorStop(0, "#030814");
+        skyGrad.addColorStop(0.45, "#0b1d3b");
+        skyGrad.addColorStop(0.82, "#173459");
+        skyGrad.addColorStop(1, "#224469");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. 銀河微光斜帶
+        ctx.save();
+        ctx.translate(w * 0.48, h * 0.26);
+        ctx.rotate(-0.3);
+        const milkyGrad = ctx.createLinearGradient(0, -110, 0, 110);
+        milkyGrad.addColorStop(0, "rgba(196, 202, 255, 0)");
+        milkyGrad.addColorStop(0.5, "rgba(196, 202, 255, 0.1)");
+        milkyGrad.addColorStop(1, "rgba(196, 202, 255, 0)");
+        ctx.fillStyle = milkyGrad;
+        ctx.fillRect(-w, -110, w * 2, 220);
+        ctx.restore();
+
+        // 3. 閃爍星辰
+        for (const s of stars) {
+          const alpha = 0.35 + Math.sin(tick + s.phase) * 0.25;
+          ctx.beginPath();
+          ctx.arc(s.rx * w, s.ry * h, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = s.isGold
+            ? `rgba(230, 184, 125, ${alpha})`
+            : `rgba(244, 247, 252, ${alpha})`;
+          ctx.fill();
+        }
+
+        // 4. 明月與呼吸月暈（右上天際）
+        const mx = w * 0.76;
+        const my = h * 0.22;
+        const haloRadius = Math.min(w, h) * 0.24 + Math.sin(tick * 0.8) * 6;
+        const halo = ctx.createRadialGradient(mx, my, 12, mx, my, haloRadius);
+        halo.addColorStop(0, "rgba(255, 253, 245, 0.94)");
+        halo.addColorStop(0.18, "rgba(255, 250, 232, 0.48)");
+        halo.addColorStop(0.52, "rgba(196, 202, 255, 0.14)");
+        halo.addColorStop(1, "rgba(196, 202, 255, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(mx, my, haloRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        const moonR = Math.max(22, Math.min(w, h) * 0.042);
+        ctx.fillStyle = "#fffdf5";
+        ctx.beginPath();
+        ctx.arc(mx, my, moonR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5. 遠山疊翠剪影
+        ctx.fillStyle = "#081529";
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.64);
+        ctx.quadraticCurveTo(w * 0.25, h * 0.47, w * 0.52, h * 0.6);
+        ctx.quadraticCurveTo(w * 0.78, h * 0.49, w, h * 0.58);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 6. 靜謐山湖水面
+        const lakeY = h * 0.7;
+        const waterGrad = ctx.createLinearGradient(0, lakeY, 0, h);
+        waterGrad.addColorStop(0, "#061122");
+        waterGrad.addColorStop(0.55, "#0a1c36");
+        waterGrad.addColorStop(1, "#030812");
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, lakeY, w, h - lakeY);
+
+        // 水面月光波紋倒影（隨微風輕晃）
+        const rippleSteps = 16;
+        for (let r = 0; r < rippleSteps; r++) {
+          const progress = r / rippleSteps;
+          const ry = lakeY + 10 + progress * (h - lakeY - 16);
+          const rw = (moonR * 1.6) * (1 - progress * 0.6) + Math.sin(tick * 1.6 + r * 1.4) * 12;
+          const alpha = (0.22 * (1 - progress));
+          ctx.fillStyle = `rgba(255, 250, 232, ${alpha})`;
+          ctx.beginPath();
+          ctx.ellipse(mx + Math.sin(tick + r) * 3, ry, Math.max(6, rw), 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 7. 左下湖畔山村鳥居與岸邊剪影
+        const scale = Math.max(0.7, Math.min(1.25, w / 1100));
+        const tx = w * 0.2;
+        const ty = lakeY + 6;
+        ctx.fillStyle = "#030710";
+
+        // 鳥居雙柱
+        ctx.fillRect(tx - 44 * scale, ty - 88 * scale, 9 * scale, 90 * scale);
+        ctx.fillRect(tx + 35 * scale, ty - 88 * scale, 9 * scale, 90 * scale);
+        // 鳥居貫木
+        ctx.fillRect(tx - 55 * scale, ty - 69 * scale, 110 * scale, 7 * scale);
+        // 鳥居笠木（微翹屋脊）
+        ctx.beginPath();
+        ctx.moveTo(tx - 66 * scale, ty - 94 * scale);
+        ctx.quadraticCurveTo(tx, ty - 85 * scale, tx + 66 * scale, ty - 94 * scale);
+        ctx.lineTo(tx + 62 * scale, ty - 84 * scale);
+        ctx.quadraticCurveTo(tx, ty - 77 * scale, tx - 62 * scale, ty - 84 * scale);
+        ctx.closePath();
+        ctx.fill();
+        // 額束
+        ctx.fillRect(tx - 4 * scale, ty - 84 * scale, 8 * scale, 15 * scale);
+
+        // 左側湖岸剪影
+        ctx.beginPath();
+        ctx.moveTo(0, lakeY - 14);
+        ctx.quadraticCurveTo(w * 0.16, lakeY - 4, w * 0.34, lakeY + 10);
+        ctx.lineTo(w * 0.34, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 8. 林間流螢微光
+        for (const f of fireflies) {
+          f.phase += 0.025;
+          f.x += f.vx + Math.sin(f.phase * 0.8) * 0.2;
+          f.y += f.vy + Math.cos(f.phase * 0.6) * 0.15;
+
+          if (f.x > w + 20) f.x = -20;
+          if (f.x < -20) f.x = w + 20;
+          if (f.y > h - 15) f.y = h * 0.52;
+          if (f.y < h * 0.42) f.y = h - 25;
+
+          const glow = Math.max(0.1, 0.48 + Math.sin(f.phase) * 0.42);
+          const color = f.isWarm ? `rgba(230, 184, 125, ${glow})` : `rgba(136, 229, 163, ${glow})`;
+          const fGrad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 13);
+          fGrad.addColorStop(0, color);
+          fGrad.addColorStop(1, "rgba(136, 229, 163, 0)");
+          ctx.fillStyle = fGrad;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      render();
+    }
+
+    // =========================================================================
+    // 6. 極簡夜風琴音（採用 Poems08.html 五聲音階三角波鈴音）
+    // =========================================================================
+    let audioCtx = null;
+    let isBgmOn = false;
+    let melodyTimer = null;
+    const bgmBtn = document.getElementById("bgmBtn");
+
+    function toggleBgm() {
+      if (isBgmOn) {
+        isBgmOn = false;
+        if (melodyTimer) clearInterval(melodyTimer);
+        bgmBtn.classList.remove("active");
+        bgmBtn.textContent = "♪ 風吟";
+        return;
+      }
+
+      if (!audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+
+      const scale = [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+      let stepIdx = 0;
+
+      const playChime = () => {
+        if (!isBgmOn || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        const freq = scale[stepIdx % scale.length];
+        stepIdx += Math.floor(Math.random() * 2) + 1;
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.03, now + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.0);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 3.2);
+      };
+
+      isBgmOn = true;
+      bgmBtn.classList.add("active");
+      bgmBtn.textContent = "♪ 風吟中";
+      playChime();
+      melodyTimer = setInterval(playChime, 2600);
+    }
+
+    bgmBtn.addEventListener("click", toggleBgm);
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initSceneryCanvas();
+    });
+  </script>
+</body>
+</html>
