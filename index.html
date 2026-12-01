@@ -338,6 +338,28 @@
       background: rgba(230, 184, 125, 0.14);
     }
 
+    /* 讓按鈕在連結雲中呈現與超連結一致的外觀 */
+    .link-cloud .link-cloud-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(196, 202, 255, 0.22);
+      border-radius: 4px;
+      color: var(--text-primary);
+      font-family: var(--font-serif);
+      font-size: 0.84rem;
+      line-height: 1.75;
+      padding: 0.06rem 0.34rem;
+      cursor: pointer;
+      text-shadow: 0 1px 8px rgba(2, 6, 16, 0.95);
+      transition: all 0.2s ease;
+    }
+
+    .link-cloud .link-cloud-btn:hover {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-gold);
+      background: rgba(230, 184, 125, 0.14);
+    }
+
     .link-cloud a.dimmed {
       opacity: 0.16;
       pointer-events: none;
@@ -714,7 +736,6 @@
   <header class="top-navbar">
     <div class="nav-inner">
       <a href="#top" class="brand-logo">
-       
         <span class="brand-seal">月夜山境</span>
       </a>
 
@@ -723,6 +744,7 @@
           <input type="text" id="bookmarkFilterInput" class="quick-filter-input" placeholder="篩選站內書籤...">
           <span style="color: var(--text-muted); font-size: 0.82rem;">🔍</span>
         </div>
+        <button type="button" id="lanternBtn" class="ghost-pill" title="從神社區施放一顆祈福天燈">🏮 祈福</button>
         <button type="button" id="scenicToggleBtn" class="ghost-pill" title="隱藏前景面板，純淨欣賞月夜神社畫卷">⛩ 賞景</button>
         <button type="button" id="bgmBtn" class="ghost-pill" title="開啟/關閉夜風琴音">♪ 風吟</button>
       </div>
@@ -732,7 +754,7 @@
   <!-- 主舞台 -->
   <main class="main-stage" id="top">
 
-    <!-- 天際觀景留白區：讓右上明月與銀河完整展露不被遮擋 -->
+    <!-- 天際觀景留白區：讓明月與銀河完整展露不被遮擋 -->
     <div class="scenic-vista-spacer" aria-hidden="true">
       <p class="vista-motto">月照山湖水波靜 ‧ 風過鳥居萬象清</p>
     </div>
@@ -809,21 +831,24 @@
           </form>
         </div>
       </div>
-
-      <!-- 右側：常用工具 -->
+      <!-- 右側：常用工具（已改為與左側相同的橫向連結雲佈局，方便擴充連結） -->
       <div class="hub-panel">
         <h2 class="category-title" style="text-align: center;">常用工具</h2>
-        <div class="utility-list">
-          <button type="button" class="utility-btn" data-open-modal="lotteryModal">抽獎程式</button>
-          <a href="Catalog.html" class="utility-btn" style="text-align: center; text-decoration: none; display: inline-block;">暗影工坊</a>
-          <button type="button" class="utility-btn" data-open-modal="calcModal">計算機</button>
+        <div class="link-cloud">
+          <button type="button" class="link-cloud-btn" data-open-modal="lotteryModal">抽獎程式</button>
+          <a href="https://sites.google.com/view/randselect/?authuser=0" target="_blank" rel="noopener noreferrer">摸彩合輯</a>
+          <button type="button" class="link-cloud-btn" data-open-modal="calcModal">計算機</button>
+		  <a href="https://sites.google.com/site/chengnan77/%E5%B7%A5%E5%85%B7%E9%9B%86/%E6%98%93%E7%90%86" target="_blank" rel="noopener noreferrer">易之不易</a>
+		  <a href="https://sites.google.com/site/chengnan77/%E6%9A%97%E5%BD%B1%E5%B7%A5%E5%9D%8A" target="_blank" rel="noopener noreferrer">暗影工坊</a>
+	      <a href="https://sites.google.com/view/centaur1/?authuser=0" target="_blank" rel="noopener noreferrer">人馬座</a>
+	      <!-- 您可以在下方繼續依照 <a href="網址" target="_blank" rel="noopener noreferrer">名稱</a> 格式新增連結 -->
         </div>
       </div>
     </section>
 
     <!-- 書籤閣控制列：可一鍵收合全站書籤以露出更多山湖與鳥居畫卷 -->
     <div class="directory-section-header">
-      <span class="directory-section-label">⸻ 山居書籤閣 ⸻</span>
+      <span class="directory-section-label">⸻ 書籤閣 ⸻</span>
       <button type="button" id="toggleBookmarksBtn" class="ghost-pill">收合書籤閣 ▴</button>
     </div>
 
@@ -855,7 +880,7 @@
           <a href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">日曆</a>
           <a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">翻譯</a>
           <a href="https://photos.google.com/" target="_blank" rel="noopener noreferrer">Photos</a>
-		  <a href="https://forms.google.com/" target="_blank" rel="noopener noreferrer">Form</a>
+          <a href="https://forms.google.com/" target="_blank" rel="noopener noreferrer">Form</a>
           <a href="https://maps.google.com/" target="_blank" rel="noopener noreferrer">地圖</a>
           <a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a>
           <a href="https://images.google.com/" target="_blank" rel="noopener noreferrer">圖片搜尋</a>
@@ -877,7 +902,7 @@
         <h2 class="category-title">CTUST</h2>
         <div class="link-cloud">
           <a href="https://www.ctust.edu.tw/" target="_blank">首頁</a>
-		  <a href="https://eip.ctust.edu.tw/" target="_blank" rel="noopener noreferrer">EIP</a>
+          <a href="https://eip.ctust.edu.tw/" target="_blank" rel="noopener noreferrer">EIP</a>
           <a href="https://adm.ctust.edu.tw/CTUST/" target="_blank" rel="noopener noreferrer">校務系統</a>
           <a href="https://tronclass.ctust.edu.tw/" target="_blank" rel="noopener noreferrer">數位學習網</a>
           <a href="https://edoc2.ctust.edu.tw/index.asp" target="_blank" rel="noopener noreferrer">電子公文系統</a>
@@ -995,9 +1020,7 @@
       <div class="category-card" id="myself-card">
         <h2 class="category-title">Myself</h2>
         <div class="link-cloud">
-          <a href="Ebook_bgm.html">Ebook(BGM)</a>
-		  <a href="Ebook_Bowser.html">Ebook</a>
-		  <a href="index.html">Windlessday</a>
+          <a href="index.html">Windlessday</a>
           <a href="new_page_13.html">Notes</a>
           <a href="poems.html">隨風逐流</a>
           <a href="https://chengnan77-a.github.io/windlessday/">無風的日子</a>
@@ -1007,7 +1030,6 @@
           <a href="oracle1/oracle1.html">麗澤</a>
           <a href="bugya/index.html">Tplink</a>
           <a href="oracle2/oracle2.html">Centuar1</a>
-			
           <div class="sub-group-label">Database</div>
           <a href="https://www.dxo.com/" target="_blank" rel="noopener noreferrer">DXO</a>
           <a href="https://mixkit.co/" target="_blank" rel="noopener noreferrer">Mixkit</a>
@@ -1378,8 +1400,11 @@
     });
 
     // =========================================================================
-    // 5. 全螢幕動態「月夜山村神社」畫卷空景（完整採用 Poems08.html 畫卷架構）
+    // 5. 全螢幕動態「月夜山村神社」畫卷空景 & 祈福天燈系統
     // =========================================================================
+    // 供外部按鍵與定時排程呼叫的放天燈函式
+    let releaseSkyLanterns = () => {};
+
     function initSceneryCanvas() {
       const canvas = document.getElementById("scenery-bg-canvas");
       const ctx = canvas.getContext("2d");
@@ -1409,6 +1434,102 @@
         phase: Math.random() * Math.PI * 2,
         isWarm: Math.random() > 0.55
       }));
+
+      // 祈福天燈陣列與定時施放追蹤
+      const skyLanterns = [];
+      let lastScheduledSlot = "";
+
+      // 從神社鳥居後方施放 count 顆天燈（多顆時自動錯開時間與微幅水平位置）
+      releaseSkyLanterns = function (count = 1) {
+        for (let i = 0; i < count; i++) {
+          setTimeout(() => {
+            const lakeY = h * 0.7;
+            const scale = Math.max(0.7, Math.min(1.25, w / 1100));
+            const shrineCenterX = w * 0.2;
+            const shrineBaseY = lakeY - 12 * scale;
+
+            // 起始位置設在神社鳥居中央及左右兩側微調處
+            const spreadOffset = (i - (count - 1) / 2) * 26 * scale + (Math.random() - 0.5) * 14 * scale;
+            skyLanterns.push({
+              x: shrineCenterX + spreadOffset,
+              y: shrineBaseY,
+              vx: 0.14 + (Math.random() - 0.3) * 0.16, // 隨山風微向右上方飄移
+              vy: 0.44 + Math.random() * 0.12,        // 冉冉升空速度
+              swayPhase: Math.random() * Math.PI * 2,
+              swayFreq: 0.022 + Math.random() * 0.01,
+              flickerPhase: Math.random() * Math.PI * 2,
+              baseScale: (0.95 + Math.random() * 0.2) * scale,
+              alpha: 0
+            });
+          }, i * 1150);
+        }
+      };
+
+      // 繪製單顆溫暖發光的祈福天燈
+      function drawSkyLantern(lantern) {
+        const { x, y, alpha, swayPhase, flickerPhase } = lantern;
+        // 隨高度上升逐漸縮小，營造遠去透視感
+        const heightRatio = Math.max(0.15, Math.min(1, y / (h * 0.7)));
+        const s = lantern.baseScale * (0.32 + 0.68 * heightRatio);
+        const tilt = Math.sin(swayPhase) * 0.09;
+        const flicker = 0.92 + Math.sin(flickerPhase) * 0.08;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+        // 1. 天燈外圍暖橘柔光暈
+        const outerGlow = ctx.createRadialGradient(0, 0, 2 * s, 0, 0, 38 * s * flicker);
+        outerGlow.addColorStop(0, "rgba(255, 210, 125, 0.55)");
+        outerGlow.addColorStop(0.45, "rgba(255, 148, 65, 0.2)");
+        outerGlow.addColorStop(1, "rgba(255, 120, 40, 0)");
+        ctx.fillStyle = outerGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 38 * s * flicker, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. 傳統上寬下窄燈籠輪廓
+        const topW = 11 * s;
+        const botW = 6.8 * s;
+        const halfH = 13.5 * s;
+
+        ctx.beginPath();
+        ctx.moveTo(-topW * 0.75, -halfH);
+        ctx.quadraticCurveTo(0, -halfH - 2.5 * s, topW * 0.75, -halfH);
+        ctx.quadraticCurveTo(topW * 1.18, -halfH * 0.25, botW, halfH);
+        ctx.lineTo(-botW, halfH);
+        ctx.quadraticCurveTo(-topW * 1.18, -halfH * 0.25, -topW * 0.75, -halfH);
+        ctx.closePath();
+
+        // 燈身內部由底部燭火向上漸層透光
+        const bodyGrad = ctx.createLinearGradient(0, halfH, 0, -halfH);
+        bodyGrad.addColorStop(0, "rgba(255, 248, 210, 0.98)");
+        bodyGrad.addColorStop(0.45, "rgba(255, 184, 88, 0.92)");
+        bodyGrad.addColorStop(1, "rgba(218, 92, 38, 0.84)");
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // 細微竹骨稜線增加立體質感
+        ctx.strokeStyle = "rgba(155, 58, 20, 0.32)";
+        ctx.lineWidth = Math.max(0.6, 0.9 * s);
+        ctx.beginPath();
+        ctx.moveTo(0, -halfH - 1 * s);
+        ctx.lineTo(0, halfH);
+        ctx.stroke();
+
+        // 3. 底部燈口亮白燭火核心
+        const coreGlow = ctx.createRadialGradient(0, halfH * 0.72, 0.5 * s, 0, halfH * 0.72, 6.5 * s);
+        coreGlow.addColorStop(0, "rgba(255, 255, 245, 1)");
+        coreGlow.addColorStop(0.6, "rgba(255, 224, 140, 0.7)");
+        coreGlow.addColorStop(1, "rgba(255, 180, 80, 0)");
+        ctx.fillStyle = coreGlow;
+        ctx.beginPath();
+        ctx.arc(0, halfH * 0.72, 6.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
 
       let tick = 0;
 
@@ -1448,9 +1569,30 @@
           ctx.fill();
         }
 
-        // 4. 明月與呼吸月暈（右上天際）
-        const mx = w * 0.76;
+        // 4. 明月與呼吸月暈（每小時由最左側 0分 緩慢橫移至最右側 59分）
+        const now = new Date();
+        const currentHour = now.getHours();
+        const currentMin = now.getMinutes();
+        const currentSec = now.getSeconds();
+
+        // 定時施放天燈檢查：20分放1顆、40分放2顆、整點0分放3顆
+        if ((currentMin === 20 || currentMin === 40 || currentMin === 0) && currentSec <= 3) {
+          const slotKey = `${currentHour}:${currentMin}`;
+          if (lastScheduledSlot !== slotKey) {
+            lastScheduledSlot = slotKey;
+            const releaseCount = currentMin === 0 ? 3 : (currentMin === 40 ? 2 : 1);
+            releaseSkyLanterns(releaseCount);
+          }
+        }
+
+        const secondsInHour = currentMin * 60 + currentSec + now.getMilliseconds() / 1000;
+        const hourProgress = secondsInHour / 3600; // 0.0 (00分00秒) ~ 1.0 (59分59秒)
+
+        const moonR = Math.max(22, Math.min(w, h) * 0.042);
+        const marginX = moonR * 1.5; // 左右兩側保留邊距，避免整點時月亮被切邊
+        const mx = marginX + hourProgress * (w - marginX * 2);
         const my = h * 0.22;
+
         const haloRadius = Math.min(w, h) * 0.24 + Math.sin(tick * 0.8) * 6;
         const halo = ctx.createRadialGradient(mx, my, 12, mx, my, haloRadius);
         halo.addColorStop(0, "rgba(255, 253, 245, 0.94)");
@@ -1462,7 +1604,6 @@
         ctx.arc(mx, my, haloRadius, 0, Math.PI * 2);
         ctx.fill();
 
-        const moonR = Math.max(22, Math.min(w, h) * 0.042);
         ctx.fillStyle = "#fffdf5";
         ctx.beginPath();
         ctx.arc(mx, my, moonR, 0, Math.PI * 2);
@@ -1479,6 +1620,28 @@
         ctx.closePath();
         ctx.fill();
 
+        // 5.5 繪製與更新自神社區冉冉升空的天燈（位於遠山前、鳥居與湖岸剪影後方）
+        for (let i = skyLanterns.length - 1; i >= 0; i--) {
+          const lantern = skyLanterns[i];
+          lantern.swayPhase += lantern.swayFreq;
+          lantern.flickerPhase += 0.14;
+          lantern.x += lantern.vx + Math.sin(lantern.swayPhase) * 0.22;
+          lantern.y -= lantern.vy;
+
+          // 起飛時漸顯，升至高空天際時漸隱消散
+          if (lantern.y > h * 0.16) {
+            lantern.alpha = Math.min(0.96, lantern.alpha + 0.025);
+          } else {
+            lantern.alpha -= 0.008;
+          }
+
+          drawSkyLantern(lantern);
+
+          if (lantern.y < -40 || lantern.alpha <= 0) {
+            skyLanterns.splice(i, 1);
+          }
+        }
+
         // 6. 靜謐山湖水面
         const lakeY = h * 0.7;
         const waterGrad = ctx.createLinearGradient(0, lakeY, 0, h);
@@ -1488,7 +1651,7 @@
         ctx.fillStyle = waterGrad;
         ctx.fillRect(0, lakeY, w, h - lakeY);
 
-        // 水面月光波紋倒影（隨微風輕晃）
+        // 水面月光波紋倒影（隨 mx 同步橫移，並隨微風輕晃）
         const rippleSteps = 16;
         for (let r = 0; r < rippleSteps; r++) {
           const progress = r / rippleSteps;
@@ -1618,6 +1781,14 @@
     }
 
     bgmBtn.addEventListener("click", toggleBgm);
+
+    // 右上角「天燈祈福」按鍵事件：點擊即從神社區放飛 1 顆天燈
+    const lanternBtn = document.getElementById("lanternBtn");
+    lanternBtn.addEventListener("click", () => {
+      releaseSkyLanterns(1);
+      lanternBtn.classList.add("active");
+      setTimeout(() => lanternBtn.classList.remove("active"), 650);
+    });
 
     document.addEventListener("DOMContentLoaded", () => {
       initSceneryCanvas();
